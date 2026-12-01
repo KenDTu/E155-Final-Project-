@@ -13,9 +13,9 @@ module rotation_driver_delta(
     always_comb
         case(direction) // SET to DELTA -- motor_vec = CW ACW
             2'b00:  motor_vector = 2'b10; // forward
-            2'b01:  motor_vector = 2'b01; // backwards
+            2'b01:  motor_vector = 2'b01; // backwards -- has issues
             2'b10:  motor_vector = 2'b01; // left
-            2'b11:  motor_vector = 2'b10; // right
+            2'b11:  motor_vector = 2'b10; // right.  -- has issues
             default: motor_vector = 2'b00;
         endcase
 
