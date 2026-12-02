@@ -13,7 +13,7 @@ module counter #(parameter counterWidth = 32, parameter max = 2147483645) // Alt
 				 (input logic       clk,
 				  input logic       reset,
 				  input logic       enable,
-				  output logic [counterWidth-1:0] counter
+				  output logic [counterWidth-1:0] counter = 0 // intially set to 0
 );
   
 	always_ff @(posedge clk, negedge reset)

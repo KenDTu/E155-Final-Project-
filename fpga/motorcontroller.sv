@@ -21,12 +21,17 @@ module motorcontroller(
 );
 
     // =========== HARD CODED VALUES from MCU ===========
-    logic [1:0] direction = 2'b11; // forward 00, backward 01, left 10, right 11
+    logic [1:0] direction = 2'b00; // forward 00, backward 01, left 10, right 11
+
+    logic rst_n = 1'b1; // reset value
+    logic en_n  = 1'b1; // enable value
 
     // ============== END OF HARD CODED VALUES =========
 
     // Value of the PWM to send to H-bridge
     logic vPWM = 1'b0;
+
+    logic pwm_out; // Edit of PWM TODO: DELETE this 
 
     // Peiod of the PWM signal expressed in clock cycles
     // multiply this value by the clock period to get the value in ns
@@ -48,6 +53,12 @@ module motorcontroller(
     // Instantiates counter to clock divide the internal clock
     counter counter_alpha(.clk(int_osc), .reset(reset), .enable(enable));
 
+    // pwm pwm_motor_enable(.clk(int_osc), .reset(reset), .enable(enable), .enable_hbridge(pwm_out), .duty(32'd5_000_000));
+    pwm pwm_motor_enable (.clk(int_osc), .reset(rst_n), .enable(en_n), .duty(32'd150_000), .enable_hbridge(pwm_out)); // TODO: rst_n
+
+    // Pushing PMW to enable on H-Bridge
+    assign gamma_enable = pwm_out;
+
     // Activate the PWM by sending 0 or 1 to vPWM
     always_ff @(posedge int_osc) // TODO: the int_osc here needs to be changed to control the PWM
       begin
@@ -58,7 +69,7 @@ module motorcontroller(
     // Pushing PMW to enable pins on H-Bridge
     assign alpha_enable = vPWM;
     assign beta_enable = vPWM;
-    assign gamma_enable = vPWM;
+    //assign gamma_enable = vPWM;
     assign delta_enable = vPWM;
 
     // Instantiating rotation_driver_[alpha,..., gamma] to provide direction on motor
