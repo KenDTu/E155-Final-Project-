@@ -21,7 +21,7 @@ module motorcontroller(
 );
 
     // =========== HARD CODED VALUES from MCU ===========
-    logic [1:0] direction = 2'b10; // forward 00, backward 01, left 10, right 11
+    logic [1:0] direction = 2'b01; // forward 00, backward 01, left 10, right 11
 
     logic rst_n = 1'b1; // reset value
     logic en_n  = 1'b1; // enable value
@@ -55,9 +55,9 @@ module motorcontroller(
     counter counter_alpha(.clk(int_osc), .reset(reset), .enable(enable));
 
     // Instantiating rotation_driver_[alpha,..., gamma] to provide direction on motor
-    rotation_driver_alpha rotation_driver_alpha(.direction(direction), .motor_vector(motor_vector[7:6]));
-    rotation_driver_beta rotation_driver_beta(.direction(direction), .motor_vector(motor_vector[5:4]));
+    rotation_driver_alpha rotation_driver_alpha(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[7:6]));
+    rotation_driver_beta rotation_driver_beta(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[5:4]));
     rotation_driver_gamma rotation_driver_gamma(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[3:2]));
-    rotation_driver_delta rotation_driver_delta(.direction(direction), .motor_vector(motor_vector[1:0]));
+    rotation_driver_delta rotation_driver_delta(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[1:0]));
 
 endmodule
