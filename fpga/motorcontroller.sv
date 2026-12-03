@@ -21,10 +21,11 @@ module motorcontroller(
 );
 
     // =========== HARD CODED VALUES from MCU ===========
-    logic [1:0] direction = 2'b00; // forward 00, backward 01, left 10, right 11
+    logic [1:0] direction = 2'b10; // forward 00, backward 01, left 10, right 11
 
     logic rst_n = 1'b1; // reset value
     logic en_n  = 1'b1; // enable value
+    logic duty = 32'd10_000; // duty value
 
     // ============== END OF HARD CODED VALUES =========
 
@@ -53,29 +54,10 @@ module motorcontroller(
     // Instantiates counter to clock divide the internal clock
     counter counter_alpha(.clk(int_osc), .reset(reset), .enable(enable));
 
-    // pwm pwm_motor_enable(.clk(int_osc), .reset(reset), .enable(enable), .enable_hbridge(pwm_out), .duty(32'd5_000_000));
-    pwm pwm_motor_enable (.clk(int_osc), .reset(rst_n), .enable(en_n), .duty(32'd150_000), .enable_hbridge(pwm_out)); // TODO: rst_n
-
-    // Pushing PMW to enable on H-Bridge
-    assign gamma_enable = pwm_out;
-
-    // Activate the PWM by sending 0 or 1 to vPWM
-    always_ff @(posedge int_osc) // TODO: the int_osc here needs to be changed to control the PWM
-      begin
-        if (pulseLength > counter)   vPWM <= 1'b1;
-        else                         vPWM <= 1'b0;
-      end
-
-    // Pushing PMW to enable pins on H-Bridge
-    assign alpha_enable = vPWM;
-    assign beta_enable = vPWM;
-    //assign gamma_enable = vPWM;
-    assign delta_enable = vPWM;
-
     // Instantiating rotation_driver_[alpha,..., gamma] to provide direction on motor
     rotation_driver_alpha rotation_driver_alpha(.direction(direction), .motor_vector(motor_vector[7:6]));
     rotation_driver_beta rotation_driver_beta(.direction(direction), .motor_vector(motor_vector[5:4]));
-    rotation_driver_gamma rotation_driver_gamma(.direction(direction), .motor_vector(motor_vector[3:2]));
+    rotation_driver_gamma rotation_driver_gamma(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[3:2]));
     rotation_driver_delta rotation_driver_delta(.direction(direction), .motor_vector(motor_vector[1:0]));
 
 endmodule
