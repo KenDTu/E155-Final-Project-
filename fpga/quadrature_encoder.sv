@@ -2,73 +2,68 @@
 // Author: Ken TU
 // Email: ktu@g.hmc.edu
 // Date of Creation: 12/8/2026
-// Purpose: To count ticks from the motor's quadrature encoder and the number of ticks from the clk
+// Purpose: To count ticks from the motor's quadrature
+// encoder and the FPGA's internal oscillator.
 
 `timescale 1ns/1ps
 
 module quad_encoder(
-  input  logic clk,
-  input  logic curr_quad_encoder_x,
-  output logic out // TODO: Change the output to something relevant
+    input  logic        clk,
+    input  logic        reset,
+    input  logic        curr_quad_encoder_x,
+    output logic [31:0] clk_count,
+    output logic [31:0] quad_encoder_x_count
 );
 
-  // Total number of ticks for the int_osc and quad_encoder
-  logic [31:0] clk_count; 
-  logic [31:0] next_clk_count; 
-  logic [31:0] quad_encoder_x_count;
+    // Next-state variables for both counters
+    logic [31:0] next_clk_count;
+    logic [31:0] next_quad_encoder_x_count;
 
-  logic prev_quad_encoder;
-  logic meta_quad_encoder;
-  logic sync_quad_encoder;
+    // Encoder synchronization and previous state
+    logic prev_quad_encoder;
+    logic meta_quad_encoder;
+    logic sync_quad_encoder;
 
-  // Encoder edge detection 
-  logic quad_encoder_tick;
+    // Encoder edge detection
+    logic quad_encoder_tick;
 
-  always_comb 
-    begin
-      // Detect rising and falling edges
 
-      // Increment the clock counter
-      next_clk_count <= clk_count + 1; 
-      // Increment the quad counter
-       next_quad_encoder_x_count = quad_encoder_x_count + quad_encoder_tick;
+    // COMBINATIONAL LOGIC
+    always_comb begin
 
+        // Detect rising and falling encoder edges
+        quad_encoder_tick = sync_quad_encoder ^ prev_quad_encoder;
+
+        // Increment the clock counter every clock cycle
+        next_clk_count = clk_count + 1;
+
+        // Increment the encoder counter whenever an edge is detected
+        next_quad_encoder_x_count = quad_encoder_x_count + quad_encoder_tick;
 
     end
 
-  always_ff @(posedge clk)
-    if (reset) // TODO: Add or logic for when the max number of ticks for the clk_count is reached in 
-      begin
-        prev_quad_encoder <= 0;
-        quad_encoder_x_count <= 0;
-      end  
-      
-    else  
-      begin 
-        prev_quad_encoder <= curr_quad_encoder_x; // Set the new quad_encoder
-          if (curr_quad_encoder_x)
-            quad_encoder_x_count <= + quad_encoder_x_count + 1;
-      end
-
-
-
-
-    begin
-      prev_quad_encoder = 0;
-
-    end 
-
-      // Sequential logic
+    // SEQUENTIAL LOGIC
     always_ff @(posedge clk) begin
-        if (reset) begin
-            prev_signal <= 0;
-            count <= 0;
-        end else begin
-            prev_signal <= signal_in;
 
-            if (tick)
-                count <= count + 1'b1;
+        // Two-stage synchronizer
+        meta_quad_encoder <= curr_quad_encoder_x;
+        sync_quad_encoder <= meta_quad_encoder;
+
+        // Store the previous synchronized encoder state
+        prev_quad_encoder <= sync_quad_encoder;
+
+        // Reset both counters
+        if (reset) begin
+            clk_count            <= 32'd0;
+            quad_encoder_x_count <= 32'd0;
         end
+
+        // Otherwise, update both counters
+        else begin
+            clk_count            <= next_clk_count;
+            quad_encoder_x_count <= next_quad_encoder_x_count;
+        end
+
     end
 
 endmodule
