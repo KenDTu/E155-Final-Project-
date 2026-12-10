@@ -4,6 +4,11 @@
 // Date of Creation: 11/16/2026
 // Purpose: Deliver control signals to the H-bridge for each of the four motor's
 //          direction and velocity using a PWM over an SPI link.
+//
+// RADIANT VERSION: the hand-written sb_spi_wrapper is replaced by
+// spi_ip_wrapper (which instantiates the Radiant IP Catalog SPI_I2C module),
+// and the SPI pins are now the generated module's dedicated SPI1 pads.
+// Everything else is unchanged from the original.
 
 `timescale 1ns/1ps
 
@@ -16,11 +21,12 @@ module motorcontroller #(
     output logic [7:0]        motor_vector,     // Wheel direction vector (alpha..delta)
     output logic              quad_encoder_tick,
 
-    // SPI 4 lines (FPGA is Master, ESP32 is Slave)
-    output logic              spi_sck,          // Pin 18: SCK
-    output logic              spi_sdo_mosi,     // Pin 13: MOSI (FPGA -> ESP32)
-    input  logic              spi_sdi_miso,     // Pin 12: MISO (ESP32 -> FPGA)
-    output logic              spi_cs_n          // Pin 20: Active-low CS_n
+    // SPI (FPGA is Master, ESP32 is Slave) -- dedicated SPI1 pads of the
+    // generated SPI_I2C module. spi2_mcs_n_o[0] is the ESP32 chip select.
+    inout  wire               spi2_sck_io,
+    inout  wire               spi2_mosi_io,
+    inout  wire               spi2_miso_io,
+    output wire  [3:0]        spi2_mcs_n_o
 );
 
     // Active-low reset derived from top-level `reset`
@@ -40,12 +46,12 @@ module motorcontroller #(
     assign rst_n = ~reset;
     assign en_n  = enable;
 
-    // Internal high-speed oscillator
+    // Internal high-speed oscillator (Radiant name: HSOSC)
     HSOSC #(.CLKHF_DIV(2'b01))
         hf_osc (.CLKHFPU(1'b1), .CLKHFEN(1'b1), .CLKHF(int_osc));
 
-    // SPI physical/SB_SPI wrapper instance
-    sb_spi_wrapper #(.DATA_W(DATA_W)) u_sb_spi_wrapper (
+    // SPI via the generated SPI_I2C hard-IP module
+    spi_ip_wrapper #(.DATA_W(DATA_W)) u_spi_ip_wrapper (
         .clk          (int_osc),
         .rst_n        (rst_n),
         .start        (spi_start),
@@ -53,10 +59,10 @@ module motorcontroller #(
         .busy         (spi_busy),
         .rx_valid     (spi_rx_valid),
         .rx_data      (spi_rx_data),
-        .spi_sck      (spi_sck),
-        .spi_sdo_mosi (spi_sdo_mosi),
-        .spi_sdi_miso (spi_sdi_miso),
-        .spi_cs_n     (spi_cs_n)
+        .spi2_sck_io  (spi2_sck_io),
+        .spi2_mosi_io (spi2_mosi_io),
+        .spi2_miso_io (spi2_miso_io),
+        .spi2_mcs_n_o (spi2_mcs_n_o)
     );
 
     // Command exchange FSM
