@@ -20,20 +20,21 @@
 //     example: $C,M,45,0,-20*10
 //
 // STM32 -> ESP32, 5 times per second (shown on the web page):
-//     $S,<mode>,<found>,<x>,<y>,<w>,<h>,<vx>,<vy>,<wz>,<enabled>,<husky>*HH
+//     $S,<mode>,<found>,<x>,<y>,<w>,<h>,<vx>,<vy>,<wz>,<enabled>,<husky>,<ra>,<rb>,<rg>,<rd>*HH
 //       mode    : M or T, the mode the STM32 is actually in
 //       found   : 1 = HuskyLens sees the learned object
 //       x y w h : bounding box (HuskyLens pixels, 320 x 240)
 //       vx vy wz: the command sent to the FPGA right now
 //       enabled : 1 = motors allowed (SW2 on the dev board toggles this)
 //       husky   : 1 = HuskyLens answering on I2C
+//       ra..rd  : wheel speeds alpha/beta/gamma/delta, rev/s * 100 (magnitude)
 
 #ifndef ESP_PROTOCOL_H
 #define ESP_PROTOCOL_H
 
 #include <stdint.h>
 
-#define ESP_LINE_MAX 72          // longest line we accept, without "\r\n"
+#define ESP_LINE_MAX 96          // longest line we accept, without "\r\n"
 
 typedef enum { MODE_MANUAL = 0, MODE_TRACKING = 1 } RobotMode_t;
 
@@ -51,6 +52,7 @@ typedef struct {
     int8_t      vx, vy, wz;
     uint8_t     enabled;
     uint8_t     huskyOk;
+    int32_t     revsX100[4];  // wheel rev/s * 100: alpha beta gamma delta
 } EspStatus_t;
 
 // Collects bytes into lines. Starts a new line at '$', ends it at '\n'.
@@ -73,7 +75,7 @@ int espLineFeed(EspLineBuf_t *lb, char c);
 /* Checks the checksum and parses a "$C,..." line. Returns 1 on success. */
 int espParseCommand(const char *line, EspCommand_t *cmd);
 
-/* Writes "$S,...*HH\r\n" into out (outSize >= 80). Returns the length. */
+/* Writes "$S,...*HH\r\n" into out (outSize >= 112). Returns the length. */
 int espFormatStatus(const EspStatus_t *st, char *out, int outSize);
 
 #endif

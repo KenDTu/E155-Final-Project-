@@ -122,15 +122,17 @@ static int putInt(char *out, int n, int size, int32_t v) {
 }
 
 int espFormatStatus(const EspStatus_t *st, char *out, int outSize) {
-    const int32_t f[10] = { st->found ? 1 : 0, st->x, st->y, st->w, st->h,
+    const int32_t f[14] = { st->found ? 1 : 0, st->x, st->y, st->w, st->h,
                             st->vx, st->vy, st->wz,
-                            st->enabled ? 1 : 0, st->huskyOk ? 1 : 0 };
+                            st->enabled ? 1 : 0, st->huskyOk ? 1 : 0,
+                            st->revsX100[0], st->revsX100[1],
+                            st->revsX100[2], st->revsX100[3] };
     int n = 0;
     n = putChar(out, n, outSize, '$');
     n = putChar(out, n, outSize, 'S');
     n = putChar(out, n, outSize, ',');
     n = putChar(out, n, outSize, (st->mode == MODE_TRACKING) ? 'T' : 'M');
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 14; i++) {
         n = putChar(out, n, outSize, ',');
         n = putInt(out, n, outSize, f[i]);
     }

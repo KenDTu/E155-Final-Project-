@@ -23,7 +23,8 @@
 //
 // Message format (same as mcu/lib/esp_protocol.h):
 //   ESP32 -> STM32 every 50 ms : $C,<M|T>,<vx>,<vy>,<wz>*HH
-//   STM32 -> ESP32 every 200 ms: $S,<M|T>,<found>,<x>,<y>,<w>,<h>,<vx>,<vy>,<wz>,<enabled>,<husky>*HH
+//   STM32 -> ESP32 every 200 ms: $S,<M|T>,<found>,<x>,<y>,<w>,<h>,<vx>,<vy>,<wz>,<enabled>,<husky>,<ra>,<rb>,<rg>,<rd>*HH
+//     ra..rd = wheel rev/s * 100 (alpha beta gamma delta, magnitude only)
 //   HH = XOR of the characters between '$' and '*', in hex.
 
 #include <WiFi.h>
@@ -61,6 +62,7 @@ struct Control {                    // from the web page
 struct StmStatus {                  // from the STM32
   char     mode;
   int      found, x, y, w, h, vx, vy, wz, enabled, husky;
+  int      ra, rb, rg, rd;          // wheel rev/s * 100: alpha beta gamma delta
   uint32_t lastMs;                  // when the last valid line arrived (0 = never)
 };
 
@@ -91,9 +93,10 @@ static bool parseStatusLine(const char *line, StmStatus &out) {
 
   StmStatus s = {};
   char m;
-  int n = sscanf(line, "$S,%c,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d*",
-                 &m, &s.found, &s.x, &s.y, &s.w, &s.h, &s.vx, &s.vy, &s.wz, &s.enabled, &s.husky);
-  if (n != 11 || (m != 'M' && m != 'T')) return false;
+  int n = sscanf(line, "$S,%c,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d*",
+                 &m, &s.found, &s.x, &s.y, &s.w, &s.h, &s.vx, &s.vy, &s.wz,
+                 &s.enabled, &s.husky, &s.ra, &s.rb, &s.rg, &s.rd);
+  if (n != 15 || (m != 'M' && m != 'T')) return false;
   s.mode = m;
   out = s;
   return true;
@@ -138,13 +141,15 @@ static esp_err_t cmdHandler(httpd_req_t *req) {
   s = stm;
   portEXIT_CRITICAL(&stateMux);
 
-  char json[256];
+  char json[320];
   bool stmOk = s.lastMs != 0 && (millis() - s.lastMs) < STM_TIMEOUT_MS;
   if (stmOk) {
     snprintf(json, sizeof json,
              "{\"mode\":\"%c\",\"stm\":{\"mode\":\"%c\",\"found\":%d,\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,"
-             "\"vx\":%d,\"vy\":%d,\"wz\":%d,\"en\":%d,\"husky\":%d}}",
-             c.mode, s.mode, s.found, s.x, s.y, s.w, s.h, s.vx, s.vy, s.wz, s.enabled, s.husky);
+             "\"vx\":%d,\"vy\":%d,\"wz\":%d,\"en\":%d,\"husky\":%d,"
+             "\"ra\":%d,\"rb\":%d,\"rg\":%d,\"rd\":%d}}",
+             c.mode, s.mode, s.found, s.x, s.y, s.w, s.h, s.vx, s.vy, s.wz,
+             s.enabled, s.husky, s.ra, s.rb, s.rg, s.rd);
   } else {
     snprintf(json, sizeof json, "{\"mode\":\"%c\",\"stm\":null}", c.mode);
   }

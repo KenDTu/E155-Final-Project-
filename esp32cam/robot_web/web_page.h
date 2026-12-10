@@ -96,6 +96,7 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
       <tr><td>HuskyLens</td><td id="sHusky">–</td></tr>
       <tr><td>Object</td><td id="sObj">–</td></tr>
       <tr><td>Command vx / vy / wz</td><td id="sCmd">–</td></tr>
+      <tr><td>Wheel rev/s α β γ δ</td><td id="sWheels">–</td></tr>
       <tr><td>Motors</td><td id="sMotors">–</td></tr>
     </table>
   </div>
@@ -201,7 +202,7 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
     if (!s.stm) {                                    // ESP32 hears nothing from the STM32
       setPill('STM32 not answering', 'bad');
       stmMode = null; drawModes();
-      for (const id of ['sMode', 'sHusky', 'sObj', 'sCmd', 'sMotors']) $(id).textContent = '–';
+      for (const id of ['sMode', 'sHusky', 'sObj', 'sCmd', 'sWheels', 'sMotors']) $(id).textContent = '–';
       return;
     }
     const t = s.stm;
@@ -211,6 +212,8 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
     $('sHusky').innerHTML = t.husky ? '<span class="good">connected</span>' : '<span class="badtxt">not answering</span>';
     $('sObj').innerHTML = t.found ? `seen at x=${t.x}, width ${t.w}` : '<span class="warn">not seen</span>';
     $('sCmd').textContent = `${t.vx} / ${t.vy} / ${t.wz}`;
+    $('sWheels').textContent =
+      [t.ra, t.rb, t.rg, t.rd].map(v => (v/100).toFixed(2)).join('  ');
     $('sMotors').innerHTML = t.en ? '<span class="good">allowed</span>' : '<span class="badtxt">STOPPED (SW2)</span>';
   }
 

@@ -304,6 +304,9 @@ static void sendStatusToWeb(int found, const HuskyBlock_t *box, const DriveCmd_t
     st.wz      = cmd->wz;
     st.enabled = (uint8_t) motorsEnabled;
     st.huskyOk = (uint8_t) huskyReady;
+    const FpgaTelemetry_t *tel = fpgaTelemetry();
+    for (int w = 0; w < 4; w++)
+        st.revsX100[w] = tel->valid ? tel->revsX100[w] : 0;
     espLinkSendStatus(&st);
 }
 

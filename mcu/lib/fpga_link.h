@@ -48,6 +48,20 @@ typedef struct {
     int8_t   wz;
 } FpgaCommand_t;
 
+// Wheel-speed telemetry shifted back from the FPGA during each command
+// packet (full-duplex SPI). Counts are encoder ticks in the last 100 ms
+// window; revsX100 = rev/s * 100 (magnitude only, encoder channel A).
+typedef struct {
+    uint8_t  valid;        // 1 = last frame had good header + checksum
+    uint8_t  seq;          // increments every 100 ms window
+    uint16_t ticks[4];     // alpha, beta, gamma, delta
+    int32_t  revsX100[4];  // rev/s * 100
+    uint8_t  status;       // {link_alive, drive_ok, found, enable, 0000}
+} FpgaTelemetry_t;
+
+/* Latest telemetry received from the FPGA (updated by fpgaSendCommand). */
+const FpgaTelemetry_t *fpgaTelemetry(void);
+
 /* Sets up SPI1 in mode 0 at 625 kHz and drives CE low (idle). */
 void initFPGALink(void);
 
