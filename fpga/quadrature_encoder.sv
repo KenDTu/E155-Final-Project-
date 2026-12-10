@@ -11,8 +11,8 @@ module quadrature_encoder(
     input  logic        clk,
     input  logic        reset,
     input  logic        curr_quad_encoder_x,
-    output logic [31:0] clk_count,
-    output logic [31:0] quad_encoder_x_count,
+    output logic [31:0] clk_count,  // The total number of clk ticks within a specific time frame 
+    output logic [31:0] quad_encoder_x_count,  // The total number of times that the quadrature encoder has triggered
     output logic quad_encoder_tick // Encoder edge detection
 );
 

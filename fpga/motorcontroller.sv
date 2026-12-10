@@ -14,16 +14,12 @@ module motorcontroller(
   input logic reset,
   //input logic [1:0] direction,   // TODO: which direction is the robot moving? from MCU
   input logic quad_encoder, // inputs the value from a single wheel's quad encoder
-  output logic alpha_enable,     // which wheel are we enabling?
-  output logic beta_enable,
-  output logic gamma_enable,
-  output logic delta_enable,
   output logic [7:0] motor_vector, // which wheels rotates in which direction -- alpha, beta, gamma, delta, CW ACW 4x
   output logic quad_encoder_tick // value for when the quad encoder ticks
 );
 
     // =========== HARD CODED VALUES from MCU ===========
-    logic [1:0] direction = 2'b00; // forward 00, backward 01, left 10, right 11
+    logic [1:0] direction = 2'b11; // forward 00, backward 01, left 10, right 11
 
     logic rst_n = 1'b1; // reset value
     logic en_n  = 1'b1; // enable value
