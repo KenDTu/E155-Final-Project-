@@ -12,16 +12,18 @@
 module motorcontroller(
   input logic enable,
   input logic reset,
-  //input logic [1:0] direction,   // which direction is the robot moving?
+  //input logic [1:0] direction,   // TODO: which direction is the robot moving? from MCU
+  input logic quad_encoder, // inputs the value from a single wheel's quad encoder
   output logic alpha_enable,     // which wheel are we enabling?
   output logic beta_enable,
   output logic gamma_enable,
   output logic delta_enable,
-  output logic [7:0] motor_vector // which wheels rotates in which direction -- alpha, beta, gamma, delta, CW ACW 4x
+  output logic [7:0] motor_vector, // which wheels rotates in which direction -- alpha, beta, gamma, delta, CW ACW 4x
+  output logic quad_encoder_tick // value for when the quad encoder ticks
 );
 
     // =========== HARD CODED VALUES from MCU ===========
-    logic [1:0] direction = 2'b01; // forward 00, backward 01, left 10, right 11
+    logic [1:0] direction = 2'b00; // forward 00, backward 01, left 10, right 11
 
     logic rst_n = 1'b1; // reset value
     logic en_n  = 1'b1; // enable value
@@ -59,5 +61,10 @@ module motorcontroller(
     rotation_driver_beta rotation_driver_beta(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[5:4]));
     rotation_driver_gamma rotation_driver_gamma(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[3:2]));
     rotation_driver_delta rotation_driver_delta(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[1:0]));
+
+    // Instantiate quadrature encoder which provides rotation data for 4 wheels
+
+    // TODO adjust to do all four wheels -- doing one right now for verification
+    quadrature_encoder quadrature_encoder(.clk(int_osc), .reset(rst_n), .curr_quad_encoder_x(quad_encoder), .quad_encoder_tick(quad_encoder_tick));
 
 endmodule

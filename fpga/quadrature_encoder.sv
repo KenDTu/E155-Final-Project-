@@ -7,12 +7,13 @@
 
 `timescale 1ns/1ps
 
-module quad_encoder(
+module quadrature_encoder(
     input  logic        clk,
     input  logic        reset,
     input  logic        curr_quad_encoder_x,
     output logic [31:0] clk_count,
-    output logic [31:0] quad_encoder_x_count
+    output logic [31:0] quad_encoder_x_count,
+    output logic quad_encoder_tick // Encoder edge detection
 );
 
     // Next-state variables for both counters
@@ -25,7 +26,7 @@ module quad_encoder(
     logic sync_quad_encoder;
 
     // Encoder edge detection
-    logic quad_encoder_tick;
+    // logic quad_encoder_tic;
 
 
     // COMBINATIONAL LOGIC
