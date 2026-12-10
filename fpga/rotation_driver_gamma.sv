@@ -5,7 +5,7 @@
 // Purpose: Decides the rotation direction e.g. CW/ACW based on direction input
 
 `timescale 1ns/1ps
-module rotation_driver_gamma #(parameter counterWidth = 32, parameter max = 1000, parameter duty = 600)
+module rotation_driver_gamma #(parameter counterWidth = 32, parameter max = 1000, parameter duty = 1000)
   (input logic clk,
    input logic enable,
    input logic reset,
@@ -32,8 +32,8 @@ module rotation_driver_gamma #(parameter counterWidth = 32, parameter max = 1000
 
     always_comb
         case(direction) // SET to GAMMA -- motor_vec = CW ACW
-            2'b00:  motor_vector = 2'b01 & pwm_logic; // forward
-            2'b01:  motor_vector = 2'b10 & pwm_logic; // backwards 
+            2'b00:  motor_vector = 2'b10 & pwm_logic; // forward
+            2'b01:  motor_vector = 2'b01 & pwm_logic; // backwards 
             2'b10:  motor_vector = 2'b01 & pwm_logic; // left
             2'b11:  motor_vector = 2'b10 & pwm_logic; // right.    
             default: motor_vector = 2'b00;
