@@ -1,12 +1,19 @@
 // spi_controller_fsm.sv  --  COMBINED FILE
 // This single file contains BOTH modules, so the file-name mix-up can't
 // happen again:
-//     1) module spi_controller_fsm  (Ken's original FSM, unchanged)
-//     2) module spi_ip_wrapper      (Radiant SPI_I2C wrapper, unchanged)
+//     1) module spi_controller_fsm  (command + telemetry frame FSM)
+//     2) module spi_ip_wrapper      (Radiant SPI_I2C wrapper)
 // Save this file OVER the existing spi_controller_fsm.sv in
-// "Documents/final project" and re-run synthesis. Nothing else changes:
-// no files to add or remove -- sb_master_wrapper.sv stays OUT of the
-// project, and motorcontroller instantiates both modules from here.
+// "Documents/final project".
+//
+// UPDATED 10 Dec 2026 for speed telemetry: each SPI frame is now 4 bytes
+// inside ONE chip-select window:
+//     byte 0: {6'b000000, direction}   (ESP32 returns its command byte here)
+//     byte 1: tick_count[15:8]         (encoder ticks in last 100 ms window)
+//     byte 2: tick_count[7:0]
+//     byte 3: sample_seq               (increments per window; fresh-sample tag)
+// The ESP32 sends its direction command during byte 0 and 0x00 during
+// bytes 1-3. rev/s = tick_count / 24 for the 25GA-370 (see speed_monitor.sv).
 // =====================================================================
 
 // spi_controller_fsm.sv
@@ -30,6 +37,11 @@ module spi_controller_fsm #(
     input  logic [DATA_W-1:0] spi_rx_data,
     output logic              spi_start,
     output logic [DATA_W-1:0] spi_tx_data,
+    output logic              spi_last,     // high on the frame's final byte
+
+    // Speed telemetry from speed_monitor
+    input  logic [15:0]       tick_count,
+    input  logic [7:0]        sample_seq,
 
     // Decoded motor control outputs
     output logic [1:0]        direction,
@@ -45,6 +57,11 @@ module spi_controller_fsm #(
 
     state_t state, next_state;
 
+    logic [1:0]  byte_idx;      // 0..3 within the 4-byte frame
+    logic [15:0] frame_count;   // latched at frame start (no torn hi/lo)
+    logic [7:0]  frame_seq;
+    logic [1:0]  cmd_rx;        // direction bits received during byte 0
+
     // Next-state logic
     always_comb begin
         next_state = state;
@@ -58,7 +75,7 @@ module spi_controller_fsm #(
             end
             S_WAIT_DONE: begin
                 if (spi_rx_valid && !spi_busy)
-                    next_state = S_APPLY;
+                    next_state = (byte_idx == 2'd3) ? S_APPLY : S_START;
             end
             S_APPLY: begin
                 next_state = S_IDLE;
@@ -73,8 +90,13 @@ module spi_controller_fsm #(
             state       <= S_IDLE;
             spi_start   <= 1'b0;
             spi_tx_data <= 8'h00;
+            spi_last    <= 1'b0;
             direction   <= 2'b00; // forward default
             cmd_updated <= 1'b0;
+            byte_idx    <= 2'd0;
+            frame_count <= '0;
+            frame_seq   <= '0;
+            cmd_rx      <= 2'b00;
         end else begin
             state       <= next_state;
             spi_start   <= 1'b0;
@@ -82,17 +104,37 @@ module spi_controller_fsm #(
 
             case (next_state)
                 S_START: begin
-                    // Example status/telemetry byte sent back while clocking in MCU command
-                    spi_tx_data <= {6'b000000, direction};
-                    spi_start   <= 1'b1;
+                    // Present this byte and pulse start. On byte 0, latch a
+                    // consistent telemetry snapshot for bytes 1-3.
+                    if (byte_idx == 2'd0) begin
+                        frame_count <= tick_count;
+                        frame_seq   <= sample_seq;
+                    end
+                    case (byte_idx)
+                        2'd0:    spi_tx_data <= {6'b000000, direction};
+                        2'd1:    spi_tx_data <= frame_count[15:8];
+                        2'd2:    spi_tx_data <= frame_count[7:0];
+                        default: spi_tx_data <= frame_seq;
+                    endcase
+                    spi_last  <= (byte_idx == 2'd3);
+                    spi_start <= 1'b1;
                 end
                 S_APPLY: begin
                     // Lower 2 bits encode direction: 00=fwd, 01=rev, 10=left, 11=right
-                    direction   <= spi_rx_data[1:0];
+                    direction   <= cmd_rx;
                     cmd_updated <= 1'b1;
+                    byte_idx    <= 2'd0;
                 end
                 default: ;
             endcase
+
+            // Byte bookkeeping while waiting for each byte to finish
+            if (state == S_WAIT_DONE && spi_rx_valid && !spi_busy) begin
+                if (byte_idx == 2'd0)
+                    cmd_rx <= spi_rx_data[1:0];   // command arrives on byte 0
+                if (byte_idx != 2'd3)
+                    byte_idx <= byte_idx + 1'b1;
+            end
         end
     end
 
@@ -109,10 +151,11 @@ endmodule
 // migration guide, Table 1: in Radiant, SPI comes from "IP Catalog SPI_I2C
 // module IP"). This wrapper instantiates that generated module -- which you
 // generate once in Radiant's IP Catalog under the name "my_spi" -- and drives
-// its System Bus to run one master-mode byte transfer per `start` pulse.
+// its System Bus to run master-mode byte transfers, one per `start` pulse.
 //
-// The command interface (start / tx_data / busy / rx_valid / rx_data) is
-// identical to the old wrapper, so spi_controller_fsm needs NO changes.
+// UPDATED 10 Dec 2026: added `last`. Chip select now stays asserted across
+// consecutive bytes until a byte arrives with last=1, so the FSM can send a
+// multi-byte frame inside one CS window (what an SPI slave expects).
 //
 // Register map and bit fields: FPGA-TN-02011, Table 12.1-12.7.
 //   SPISR   addr 0x0C (read) : bit7 TIP, bit6 BUSY, bit4 TRDY, bit3 RRDY
@@ -133,6 +176,7 @@ module spi_ip_wrapper #(
     // Command interface to spi_controller_fsm
     input  logic              start,
     input  logic [DATA_W-1:0] tx_data,
+    input  logic              last,       // deassert CS after this byte
     output logic              busy,
     output logic              rx_valid,
     output logic [DATA_W-1:0] rx_data,
@@ -200,22 +244,26 @@ module spi_ip_wrapper #(
 
     state_t     state;
     logic [7:0] tx_latched;
+    logic       last_latched;
+    logic       cs_active;      // CS currently asserted (mid-frame)
     logic [3:0] init_cnt;
 
     assign busy = (state != S_IDLE);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state      <= S_INIT;
-            init_cnt   <= '0;
-            ipload_i   <= 1'b0;
-            sb_wr      <= 1'b0;
-            sb_stb     <= 1'b0;
-            sb_adr     <= '0;
-            sb_dat_i   <= '0;
-            tx_latched <= '0;
-            rx_data    <= '0;
-            rx_valid   <= 1'b0;
+            state        <= S_INIT;
+            init_cnt     <= '0;
+            ipload_i     <= 1'b0;
+            sb_wr        <= 1'b0;
+            sb_stb       <= 1'b0;
+            sb_adr       <= '0;
+            sb_dat_i     <= '0;
+            tx_latched   <= '0;
+            last_latched <= 1'b0;
+            cs_active    <= 1'b0;
+            rx_data      <= '0;
+            rx_valid     <= 1'b0;
         end else begin
             rx_valid <= 1'b0;
             case (state)
@@ -234,8 +282,10 @@ module spi_ip_wrapper #(
                 S_IDLE: begin
                     sb_stb <= 1'b0;
                     if (start) begin
-                        tx_latched <= tx_data;
-                        state      <= S_CS_ON_CMD;
+                        tx_latched   <= tx_data;
+                        last_latched <= last;
+                        // Mid-frame bytes skip the CS-assert step
+                        state <= cs_active ? S_TX_CMD : S_CS_ON_CMD;
                     end
                 end
 
@@ -246,8 +296,9 @@ module spi_ip_wrapper #(
                     state  <= S_CS_ON_WAIT;
                 end
                 S_CS_ON_WAIT: if (sb_ack) begin
-                    sb_stb <= 1'b0;
-                    state  <= S_TX_CMD;
+                    sb_stb    <= 1'b0;
+                    cs_active <= 1'b1;
+                    state     <= S_TX_CMD;
                 end
 
                 // Load the transmit byte (starts the shift in master mode)
@@ -281,7 +332,8 @@ module spi_ip_wrapper #(
                 S_RX_WAIT: if (sb_ack) begin
                     sb_stb  <= 1'b0;
                     rx_data <= sb_dat_o;
-                    state   <= S_CS_OFF_CMD;
+                    // Hold CS low unless this was the frame's last byte
+                    state   <= last_latched ? S_CS_OFF_CMD : S_DONE;
                 end
 
                 // Deassert chip select, then signal completion
@@ -291,8 +343,9 @@ module spi_ip_wrapper #(
                     state  <= S_CS_OFF_WAIT;
                 end
                 S_CS_OFF_WAIT: if (sb_ack) begin
-                    sb_stb <= 1'b0;
-                    state  <= S_DONE;
+                    sb_stb    <= 1'b0;
+                    cs_active <= 1'b0;
+                    state     <= S_DONE;
                 end
 
                 S_DONE: begin

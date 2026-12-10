@@ -4,6 +4,7 @@
 // Date of Creation: 12/8/2026
 // Purpose: To count ticks from the motor's quadrature
 // encoder and the FPGA's internal oscillator.
+//
 
 `timescale 1ns/1ps
 

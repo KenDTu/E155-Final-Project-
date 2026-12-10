@@ -1,80 +1,19 @@
-# pins.pdc -- Radiant post-synthesis constraints, iCE40UP5K-SG48 (UPduino v3.1)
-# Top module: motorcontroller
-#
-# Sources:
-#   * motor_vector / enable / reset  -- Ken's Jacquard pins.pcf (upduino-v3.1)
-#   * SPI pins                        -- pin comments in the original
-#                                      motorcontroller.sv (SCK 18, MOSI 13,
-#                                      MISO 12, CS 20)
-# Site numbers are package pin numbers, as Radiant expects for the SG48.
-#
-# HOW TO USE: save this file in the project folder
-# (C:/Users/ktu/my_designs/final_project), then in Radiant right-click
-# "Post-Synthesis Constraint Files" -> Add File -> pins.pdc.
-# Then re-run Map / Place & Route / Export.
-
-# ----------------------------------------------------------------------
-# Control inputs (from pins.pcf)
-# ----------------------------------------------------------------------
-ldc_set_location -site {34} [get_ports enable]
-ldc_set_location -site {43} [get_ports reset]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports enable]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports reset]
-
-# ----------------------------------------------------------------------
-# Motor direction vector (from pins.pcf)
-# ----------------------------------------------------------------------
-ldc_set_location -site {6}  [get_ports {motor_vector[0]}]
-ldc_set_location -site {11} [get_ports {motor_vector[1]}]
-ldc_set_location -site {19} [get_ports {motor_vector[2]}]
-ldc_set_location -site {21} [get_ports {motor_vector[3]}]
-ldc_set_location -site {3}  [get_ports {motor_vector[4]}]
-ldc_set_location -site {44} [get_ports {motor_vector[5]}]
-ldc_set_location -site {46} [get_ports {motor_vector[6]}]
-ldc_set_location -site {45} [get_ports {motor_vector[7]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[0]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[1]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[2]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[3]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[4]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[5]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[6]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {motor_vector[7]}]
-
-# ----------------------------------------------------------------------
-# SPI to the ESP32 (pins from the comments in the original
-# motorcontroller.sv: SCK=18, MOSI=13, MISO=12, CS_n=20)
-# NOTE: these ports belong to the hardened SPI block, whose pads are
-# fixed in the silicon. If Map/Place & Route rejects any of these four
-# sites, the dedicated pads win -- open Physical Designer and those
-# ports will only drop onto their dedicated pads, which tells you the
-# true pin numbers (and where the ESP32 wires must actually land).
-# spi2_mcs_n_o[1..3] are unused (only CS0 is wired) and left
-# unconstrained on purpose.
-# ----------------------------------------------------------------------
-ldc_set_location -site {18} [get_ports spi2_sck_io]
-ldc_set_location -site {13} [get_ports spi2_mosi_io]
-ldc_set_location -site {12} [get_ports spi2_miso_io]
-ldc_set_location -site {20} [get_ports {spi2_mcs_n_o[0]}]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports spi2_sck_io]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports spi2_mosi_io]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports spi2_miso_io]
-ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {spi2_mcs_n_o[0]}]
-
-# ----------------------------------------------------------------------
-# NOT constrained -- no pin is recorded for these anywhere (not in the
-# .pcf, not in the comments). Tell Muse which UPduino pins the encoder
-# is wired to and these lines can be filled in. Until then Place & Route
-# will auto-place them, so don't trust their locations in a programmed
-# bitstream.
-# ----------------------------------------------------------------------
-# ldc_set_location -site {??} [get_ports quad_encoder]
-# ldc_set_location -site {??} [get_ports quad_encoder_tick]
-
-# ----------------------------------------------------------------------
-# In the .pcf but NOT ports of the current motorcontroller (the design
-# now has a single shared "enable", pin 34). Left commented out --
-# uncommenting them will make Radiant error because the ports don't
-# exist. Kept here only so the .pcf numbers aren't lost:
-#   alpha_enable 26, beta_enable 9, gamma_enable 10, delta_enable 32
-# ----------------------------------------------------------------------
+# Pin assignments from Jacquard FPGA Studio.
+# Edit this file, or the pin table on the Build screen: they are two views of one thing.
+# Uploading the .zip this came in restores the pins, the board and the design top.
+# jacquard-board: upduino-v3.1
+# jacquard-top: motorcontroller
+set_io -nowarn alpha_enable 26
+set_io -nowarn beta_enable 9
+set_io -nowarn delta_enable 32
+set_io -nowarn enable 34
+set_io -nowarn gamma_enable 10
+set_io -nowarn motor_vector[0] 6
+set_io -nowarn motor_vector[1] 11
+set_io -nowarn motor_vector[2] 19
+set_io -nowarn motor_vector[3] 21
+set_io -nowarn motor_vector[4] 3
+set_io -nowarn motor_vector[5] 44
+set_io -nowarn motor_vector[6] 46
+set_io -nowarn motor_vector[7] 45
+set_io -nowarn reset 43
