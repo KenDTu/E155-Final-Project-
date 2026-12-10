@@ -1,5 +1,10 @@
 // main.c
-// HuskyLens -> STM32L432KC over I2C (polled), Object Tracking mode.
+// ESP32-CAM web page -> STM32 over UART: mode (Manual Drive / Object Tracking)
+//                                         and the joystick.
+// HuskyLens -> STM32L432KC over I2C (polled), Object Tracking algorithm.
+// STM32 -> UPduino over SPI: bounding box + drive command (vx, vy, wz).
+// The MCU decides HOW the robot should move (joystick or tracking.c); the
+// FPGA turns that into the four mecanum wheel speeds and PWM (fpga/robot_top.sv).
 // Ivan Jimenez Pineda and Ken Tu, E155 Final Project
 //
 // Wiring:
@@ -9,6 +14,22 @@
 //   HuskyLens +  -> 5V
 // On the HuskyLens: General Settings -> Protocol Type -> I2C, then save.
 //
+// SPI to FPGA (dev board SW7 switches 5, 6, 8 ON; 1 and 2 OFF):
+//   PB3 SCK -> P21, PB5 MOSI -> P10, PA11 CE -> P20
+//
+// UART to ESP32-CAM (esp_link.h): PB6 TX -> GPIO13, PB7 RX <- GPIO14, GND.
+//
+// Modes (chosen with the buttons on the web page):
+//   Manual Drive    : the web joystick drives the robot. If the joystick
+//                     messages stop for 300 ms the robot stops.
+//   Object Tracking : the robot follows the learned object (tracking.c).
+// The robot starts in Object Tracking (START_MODE), so it works with no
+// ESP32 connected. If the ESP32 stops talking for 300 ms, the joystick is
+// zeroed and the robot goes back to START_MODE.
+//
+// SW2 (PA4) is a local STOP switch: each press toggles "motors allowed".
+// Motors start allowed.
+//
 // Object Tracking: point the HuskyLens at the object, press the "learning"
 // button (top-right button) so a box with "ID1" appears. Only learned objects
 // are tracked, so you get at most one box with id = 1.
@@ -17,10 +38,34 @@
 #include "STM32L432KC.h"
 #include "STM32L432KC_I2C.h"
 #include "huskylens.h"
+#include "fpga_link.h"
+#include "tracking.h"
+#include "esp_link.h"
+
+// SEGGER Embedded Studio sends printf to the debugger. On battery there is
+// no debugger, and a debug printf can stop the program right there (then the
+// web page says "STM32 not answering"). So only print while a debugger is
+// attached; on battery the prints are skipped and the robot keeps running.
+#define printf(...) do { \
+        if (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk) printf(__VA_ARGS__); \
+    } while (0)
 
 #define START_ALGORITHM HUSKY_ALG_OBJECT_TRACKING
 #define LOOP_PERIOD_MS  50      // 20 Hz polling (spec: at least 10 Hz)
 #define DELAY_TIM       TIM15
+#define ENABLE_BUTTON   PA4     // SW2 on the dev board, to GND when pressed
+#define WEB_TIMEOUT_MS  300     // no command from the ESP32 for this long -> stop
+#define STATUS_EVERY_MS 200     // status line to the ESP32 (5 Hz)
+#define START_MODE      MODE_TRACKING   // or MODE_MANUAL
+
+// 1 = all four motors are wired so that the FPGA's "forward" spins them
+// backward (joystick up drove the robot in reverse and left/right were
+// swapped). Reversing every wheel is the same as negating vx, vy and wz,
+// so it is done here, once, for both Manual Drive and Object Tracking.
+// If only ONE wheel spins the wrong way, swap that motor's two wires on the
+// L298N output instead.
+#define MOTORS_REVERSED 1
+#define HUSKY_RETRY_MS  2000    // retry connecting to the HuskyLens this often
 
 
 HuskyResult_t         husky;          // full result of the latest request
@@ -31,6 +76,15 @@ volatile int16_t      targetErrorY;   // + = target is below center
 volatile uint32_t     goodReads;      // successful requests
 volatile uint32_t     badReads;       // failed requests
 volatile int          lastError;      // last HUSKY_ERR_* code
+volatile DriveCmd_t   drive;          // command sent to the FPGA
+volatile int          motorsEnabled;  // toggled by SW2
+volatile RobotMode_t  mode;           // MODE_MANUAL or MODE_TRACKING
+EspCommand_t          web;            // latest command from the web page
+volatile int          webAlive;       // 1 = ESP32 commands are arriving
+volatile int          huskyReady;     // 1 = HuskyLens answered and is set up
+volatile uint32_t     msTicks;        // milliseconds since reset (SysTick)
+
+void SysTick_Handler(void) { msTicks++; }
 
 // Pick the largest box 
 static int pickLargest(const HuskyResult_t *r) {
@@ -89,6 +143,170 @@ static void i2cDiagnostics(void) {
     }
 }
 
+// Sends the latest box and drive command to the FPGA.
+static void sendToFPGA(int found, const HuskyBlock_t *box, const DriveCmd_t *cmd) {
+    FpgaCommand_t c = {0};
+    c.found   = (uint8_t) found;
+    c.enable  = (uint8_t) motorsEnabled;
+    if (found) {
+        c.id      = (uint8_t) box->id;
+        c.xCenter = (uint16_t) box->xCenter;
+        c.yCenter = (uint16_t) box->yCenter;
+        c.width   = (uint16_t) box->width;
+        c.height  = (uint16_t) box->height;
+    }
+#if MOTORS_REVERSED
+    c.vx = (int8_t) -cmd->vx;
+    c.vy = (int8_t) -cmd->vy;
+    c.wz = (int8_t) -cmd->wz;
+#else
+    c.vx = cmd->vx;
+    c.vy = cmd->vy;
+    c.wz = cmd->wz;
+#endif
+    fpgaSendCommand(&c);
+}
+
+// Toggles motorsEnabled on each press of SW2 (polled every loop = debounced).
+// It is a local STOP: the web page cannot override it.
+static void checkEnableButton(void) {
+    static int lastLevel = 1;
+    int level = digitalRead(ENABLE_BUTTON);
+    if (lastLevel == 1 && level == 0) {
+        motorsEnabled = !motorsEnabled;
+        printf("Motors %s\n", motorsEnabled ? "ENABLED" : "STOPPED by SW2");
+    }
+    lastLevel = level;
+}
+
+// Joystick -> drive command. The FPGA adds vx, vy and wz for each wheel,
+// so keep |vx| + |vy| + |wz| <= 100 (same rule as tracking.c).
+static void manualUpdate(const EspCommand_t *c, DriveCmd_t *out) {
+    int32_t vx = c->vx, vy = c->vy, wz = c->wz;
+    int32_t total = (vx < 0 ? -vx : vx) + (vy < 0 ? -vy : vy) + (wz < 0 ? -wz : wz);
+    if (total > 100) {
+        vx = vx * 100 / total;
+        vy = vy * 100 / total;
+        wz = wz * 100 / total;
+    }
+    out->vx = (int8_t) vx;
+    out->vy = (int8_t) vy;
+    out->wz = (int8_t) wz;
+}
+
+static const char *modeName(RobotMode_t m) {
+    return (m == MODE_TRACKING) ? "Object Tracking" : "Manual Drive";
+}
+
+// Reads all bytes from the ESP32 and updates mode / joystick / webAlive.
+static void serviceWebLink(void) {
+    static uint32_t lastCmdMs = 0;
+    EspCommand_t c;
+
+    if (espLinkPoll(&c)) {
+        lastCmdMs = msTicks;
+        if (!webAlive) printf("ESP32 link up\n");
+        webAlive = 1;
+        if (c.mode != mode) {
+            printf("Mode: %s (from web page)\n", modeName(c.mode));
+            if (c.mode == MODE_TRACKING) trackingReset();
+        }
+        mode = c.mode;
+        web  = c;
+    }
+
+    if (webAlive && (msTicks - lastCmdMs) > WEB_TIMEOUT_MS) {
+        webAlive = 0;
+        printf("ESP32 link lost: joystick zeroed, back to start mode (lines ok %lu, bad %lu)\n",
+               (unsigned long) espGoodLines, (unsigned long) espBadLines);
+    }
+    if (!webAlive) {
+        mode = START_MODE;                    // works without the web page
+        web.vx = web.vy = web.wz = 0;
+    }
+}
+
+// Connects to the HuskyLens and selects Object Tracking. Returns 1 on success.
+static int huskyConnect(void) {
+    lastError = huskyKnock();
+    if (lastError != HUSKY_OK) {
+        printf("HuskyLens: no answer (err %d)\n", lastError);
+        if (lastError == HUSKY_ERR_I2C) printI2CError();
+        return 0;
+    }
+    lastError = huskySetAlgorithm(START_ALGORITHM);
+    printf("HuskyLens connected, algorithm %d (object tracking): %s\n", START_ALGORITHM,
+           (lastError == HUSKY_OK) ? "OK" : "failed");
+    return 1;
+}
+
+// One HuskyLens request. Updates target / targetFound. Prints at most once
+// per second so Manual Drive keeps working smoothly without a camera.
+static void serviceHusky(void) {
+    static uint32_t lastTryMs = 0, lastMsgMs = 0;
+    static int failsInARow = 0;
+
+    targetFound = 0;
+    if (!huskyReady) {
+        if (msTicks - lastTryMs >= HUSKY_RETRY_MS) {
+            lastTryMs  = msTicks;
+            huskyReady = huskyConnect();
+            failsInARow = 0;
+        }
+        return;
+    }
+
+    int r = huskyRequestAll(&husky);          // COMMAND_REQUEST (0x20)
+    int talk = (msTicks - lastMsgMs) >= 1000;
+    if (r != HUSKY_OK) {
+        badReads++;
+        lastError = r;
+        if (talk) {
+            lastMsgMs = msTicks;
+            printf("Fail to request data from HUSKYLENS, recheck the connection! (err %d)\n", r);
+            if (r == HUSKY_ERR_I2C) printI2CError();
+        }
+        if (++failsInARow >= 5) {             // unplugged? reconnect later
+            huskyReady = 0;
+            lastTryMs  = msTicks;
+        }
+        return;
+    }
+    failsInARow = 0;
+    goodReads++;
+    if (husky.numLearned == 0) {
+        if (talk) { lastMsgMs = msTicks; printf("Nothing learned, press learn button on HUSKYLENS to learn one!\n"); }
+        return;
+    }
+    int i = pickLargest(&husky);
+    targetFound = (i >= 0);
+    if (targetFound) {
+        target       = husky.blocks[i];
+        targetErrorX = target.xCenter - HUSKY_FRAME_W / 2;
+        targetErrorY = target.yCenter - HUSKY_FRAME_H / 2;
+    } else if (talk && mode == MODE_TRACKING) {
+        lastMsgMs = msTicks;
+        printf("No block appears on the screen!\n");
+    }
+}
+
+// Status line for the web page.
+static void sendStatusToWeb(int found, const HuskyBlock_t *box, const DriveCmd_t *cmd) {
+    EspStatus_t st;
+    st.mode    = mode;
+    st.found   = (uint8_t) found;
+    st.x       = found ? (uint16_t) box->xCenter : 0;
+    st.y       = found ? (uint16_t) box->yCenter : 0;
+    st.w       = found ? (uint16_t) box->width   : 0;
+    st.h       = found ? (uint16_t) box->height  : 0;
+    st.vx      = cmd->vx;
+    st.vy      = cmd->vy;
+    st.wz      = cmd->wz;
+    st.enabled = (uint8_t) motorsEnabled;
+    st.huskyOk = (uint8_t) huskyReady;
+    espLinkSendStatus(&st);
+}
+
 int main(void) {
     // System setup: 80 MHz clock, timer for delays
     configureFlash();                          // 4 wait states needed at 80 MHz
@@ -96,68 +314,64 @@ int main(void) {
     RCC->APB2ENR |= RCC_APB2ENR_TIM15EN;
     initTIM(DELAY_TIM);
 
+    // 1 ms tick for timeouts (SystemCoreClock = 80 MHz after configureClock)
+    SysTick_Config(SystemCoreClock / 1000);
+
+    // SPI link to the FPGA (motors stay stopped until valid packets arrive)
+    initFPGALink();
+    motorsEnabled = 1;                         // SW2 = local STOP toggle
+    mode          = START_MODE;
+
+    // UART link to the ESP32-CAM web page
+    initEspLink();
+
+    // Enable button: input with internal pull-up (dev board has no resistor)
+    gpioEnable(GPIO_PORT_A);
+    pinMode(ENABLE_BUTTON, GPIO_INPUT);
+    pinResistor(ENABLE_BUTTON, GPIO_PULL_UP);
+
     // I2C setup (HuskyLens is specified for 100 kHz)
     initI2C(I2C_TIMING_100KHZ);
     delay_millis(DELAY_TIM, 1000);             // give the HuskyLens time to boot
 
     i2cDiagnostics();
 
-    // Make sure the HuskyLens answers 
+    // Try the HuskyLens once now. If it is not there, keep going: Manual
+    // Drive works without it, and serviceHusky() retries every 2 s.
     printf("Knocking on HuskyLens at 0x%02X...\n", HUSKY_I2C_ADDR);
-    while ((lastError = huskyKnock()) != HUSKY_OK) {
-        printf("  no answer (err %d)\n", lastError);
-        if (lastError == HUSKY_ERR_I2C) printI2CError();
-        delay_millis(DELAY_TIM, 1000);
-    }
-    printf("HuskyLens connected!\n");
+    huskyReady = huskyConnect();
+    printf("Waiting for the ESP32-CAM web page (mode: %s)\n", modeName(mode));
 
-    // Select Object Tracking from the MCU
-    lastError = huskySetAlgorithm(START_ALGORITHM);
-    printf("Set algorithm %d (object tracking): %s\n", START_ALGORITHM,
-           (lastError == HUSKY_OK) ? "OK" : "failed");
-
-    // Main loop
-    // if (!huskylens.request())  -> "Fail to request data"
-    // else if (!huskylens.isLearned()) -> "Nothing learned"
-    // else if (!huskylens.available()) -> "No block or arrow"
-    // else print every block / arrow
+    uint32_t lastStatusMs = 0;
     while (1) {
-        int r = huskyRequestAll(&husky);          // COMMAND_REQUEST (0x20)
+        checkEnableButton();
+        serviceWebLink();                      // mode + joystick from the web page
+        serviceHusky();                        // bounding box (both modes, for the web page)
 
-        if (r != HUSKY_OK) {
-            badReads++;
-            lastError = r;
-            printf("Fail to request data from HUSKYLENS, recheck the connection! (err %d)\n", r);
-            if (r == HUSKY_ERR_I2C) printI2CError();
-        } else if (husky.numLearned == 0) {
-            goodReads++;
-            targetFound = 0;
-            printf("Nothing learned, press learn button on HUSKYLENS to learn one!\n");
-        } else if (husky.numBlocks == 0 && husky.numArrows == 0) {
-            goodReads++;
-            targetFound = 0;
-            printf("No block or arrow appears on the screen!\n");
+        // Drive command for the current mode
+        HuskyBlock_t box = target;
+        int          found = targetFound;
+        DriveCmd_t   cmd;
+        if (mode == MODE_TRACKING) {
+            trackingUpdate(found, &box, &cmd); // zero if the object is lost
         } else {
-            goodReads++;
-            for (int i = 0; i < husky.numBlocks; i++) {
-                HuskyBlock_t *b = &husky.blocks[i];
-                printf("Block:xCenter=%d,yCenter=%d,width=%d,height=%d,ID=%d\n",
-                       b->xCenter, b->yCenter, b->width, b->height, b->id);
-            }
-            for (int i = 0; i < husky.numArrows; i++) {
-                HuskyArrow_t *a = &husky.arrows[i];
-                printf("Arrow:xOrigin=%d,yOrigin=%d,xTarget=%d,yTarget=%d,ID=%d\n",
-                       a->xOrigin, a->yOrigin, a->xTarget, a->yTarget, a->id);
-            }
+            EspCommand_t w = web;
+            manualUpdate(&w, &cmd);            // zero if the link is lost
+        }
+        drive = cmd;
 
-            // Tracking target for the robot: largest box, error from frame center
-            int i = pickLargest(&husky);
-            targetFound = (i >= 0);
-            if (targetFound) {
-                target       = husky.blocks[i];
-                targetErrorX = target.xCenter - HUSKY_FRAME_W / 2;
-                targetErrorY = target.yCenter - HUSKY_FRAME_H / 2;
-            }
+        // Always send, even when stopped: the FPGA stops the motors on its own
+        // if packets stop arriving for 200 ms (e.g. MCU halted in the debugger).
+        sendToFPGA(found, &box, &cmd);
+
+        if (msTicks - lastStatusMs >= STATUS_EVERY_MS) {
+            lastStatusMs = msTicks;
+            sendStatusToWeb(found, &box, &cmd);
+            printf("[%s] %s x=%3d w=%3d | vx=%4d vy=%4d wz=%4d | motors %s | web %s\n",
+                   (mode == MODE_TRACKING) ? "TRACK " : "MANUAL",
+                   found ? "box" : "---", found ? box.xCenter : 0, found ? box.width : 0,
+                   cmd.vx, cmd.vy, cmd.wz, motorsEnabled ? "ON" : "STOPPED (SW2)",
+                   webAlive ? "ok" : "no link");
         }
 
         delay_millis(DELAY_TIM, LOOP_PERIOD_MS);

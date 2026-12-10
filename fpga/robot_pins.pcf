@@ -1,0 +1,25 @@
+# robot_top pin assignments (UPduino v3.1 on the E155 dev board)
+# jacquard-board: upduino-v3.1
+# jacquard-top: robot_top
+#
+# SPI from the STM32 (dev board SW7 switches 5, 6, 8 ON; 1 and 2 OFF)
+set_io -nowarn sck 21
+set_io -nowarn sdi 10
+set_io -nowarn cs 20
+#
+# Motors: same pins as pins.pcf EXCEPT motor_vector[3], which moved from
+# P21 to P13 because P21 is the SPI clock from the MCU.
+# Move that one wire on the breadboard: J6 pin 37 (P21) -> J6 pin 36 (P13).
+set_io -nowarn motor_vector[0] 6
+set_io -nowarn motor_vector[1] 11
+set_io -nowarn motor_vector[2] 19
+set_io -nowarn motor_vector[3] 13
+set_io -nowarn motor_vector[4] 3
+set_io -nowarn motor_vector[5] 44
+set_io -nowarn motor_vector[6] 46
+set_io -nowarn motor_vector[7] 45
+#
+# Dev board LEDs
+set_io -nowarn led_rx 42
+set_io -nowarn led_found 38
+set_io -nowarn led_drive 28
