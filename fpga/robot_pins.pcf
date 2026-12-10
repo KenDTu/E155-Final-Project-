@@ -23,3 +23,12 @@ set_io -nowarn motor_vector[7] 45
 set_io -nowarn led_rx 42
 set_io -nowarn led_found 38
 set_io -nowarn led_drive 28
+#
+# Wheel speed telemetry (added 10 Dec 2026)
+# Encoder channel A per motor (B unwired): alpha P4, beta P48, gamma P47, delta P2
+set_io -nowarn quad_encoder[3] 4
+set_io -nowarn quad_encoder[2] 48
+set_io -nowarn quad_encoder[1] 47
+set_io -nowarn quad_encoder[0] 2
+# Serial data out to STM32 MISO (PB4); E155 dev board SW7 switch 7 must be ON
+set_io -nowarn sdo 12

@@ -21,6 +21,31 @@
 //   D6 (P42) led_rx    : toggles on every good packet (blinks at ~10 Hz)
 //   D7 (P38) led_found : HuskyLens sees the object
 //   D8 (P28) led_drive : FPGA is allowed to drive (enable = 1 and link alive)
+//
+// ---------------------------------------------------------------------------
+// WHEEL SPEED TELEMETRY (added 10 Dec 2026, Ken):
+//   * One encoder channel (A) per motor: quad_encoder[3]=alpha (P4),
+//     [2]=beta (P48), [1]=gamma (P47), [0]=delta (P2). Channel B unwired,
+//     so speed is magnitude-only (sign comes from the commanded direction).
+//   * quadrature_encoder x4 synchronizes each pin and pulses on BOTH edges;
+//     speed_monitor counts ticks per wheel in a shared 100 ms window.
+//     25GA-370: 120 PPR on the output shaft, both edges = 240 ticks/rev,
+//     so rev/s = tick_count / 24 (computed on the MCU, not here).
+//   * Serial data out: sdo (P12 -> STM32 PB4 MISO, SW7 switch 7 ON) shifts
+//     a 14-byte telemetry frame back to the STM32 during the same transfer
+//     that brings the command packet in (SPI is full duplex):
+//       byte 0      0x5A header
+//       byte 1      sample_seq (increments every 100 ms window)
+//       bytes 2-3   alpha tick_count   bytes 4-5  beta tick_count
+//       bytes 6-7   gamma tick_count   bytes 8-9  delta tick_count
+//       byte 10     {link_alive, drive_ok, found, enable, 4'b0000}
+//       bytes 11-12 reserved (0)
+//       byte 13     checksum = low byte of sum of bytes 0..12
+//     The frame is loaded when CE rises and shifted out MSB first, changing
+//     on SCK falling edges (mode 0: master samples on rising edges).
+//     NOTE: the counts in a frame are the last completed 100 ms window;
+//     sample_seq lets the MCU tell fresh samples from repeats.
+// ---------------------------------------------------------------------------
 
 `timescale 1ns/1ps
 module robot_top #(parameter int WATCHDOG_CYCLES = 4_800_000,  // 200 ms at 24 MHz
@@ -28,6 +53,9 @@ module robot_top #(parameter int WATCHDOG_CYCLES = 4_800_000,  // 200 ms at 24 M
     (input  logic       sck,           // P21 <- PB3  (SCK)
      input  logic       sdi,           // P10 <- PB5  (MOSI)
      input  logic       cs,            // P20 <- PA11 (CE, active high)
+     input  logic [3:0] quad_encoder,  // encoder A: [3]=alpha P4, [2]=beta P48,
+                                       //            [1]=gamma P47, [0]=delta P2
+     output logic       sdo,           // P12 -> PB4  (MISO, telemetry out)
      output logic [7:0] motor_vector,  // {alpha, beta, gamma, delta} x {IN1, IN2}
      output logic       led_rx,        // P42 -> D6
      output logic       led_found,     // P38 -> D7
@@ -145,5 +173,75 @@ module robot_top #(parameter int WATCHDOG_CYCLES = 4_800_000,  // 200 ms at 24 M
     assign led_rx    = rx_toggle;
     assign led_found = found;
     assign led_drive = drive_ok;
+
+    // =======================================================================
+    // Wheel speed telemetry (added 10 Dec 2026)
+    // =======================================================================
+
+    // Encoder edge detectors, one per wheel (synchronizer + both-edge tick).
+    // quadrature_encoder's reset is active-high; robot_top has no reset, so
+    // tie it off -- its free-running counters are unused, only tick matters.
+    logic [3:0] enc_tick;
+    genvar g;
+    generate
+        for (g = 0; g < 4; g++) begin : gen_enc
+            quadrature_encoder u_enc (
+                .clk                (clk),
+                .reset              (1'b0),
+                .curr_quad_encoder_x(quad_encoder[g]),
+                .quad_encoder_tick  (enc_tick[g]));
+        end
+    endgenerate
+
+    // Tick counting over a shared 100 ms window (gate-window method).
+    // tick_count = {alpha, beta, gamma, delta} x 16 bits.
+    logic [63:0] tick_count;
+    logic [7:0]  sample_seq;
+    speed_monitor u_speed (
+        .clk(clk), .rst_n(1'b1), .tick(enc_tick),
+        .tick_count(tick_count), .sample_seq(sample_seq));
+
+    // ---- Telemetry frame (combinational build, latched at CE rise) ----
+    logic [7:0] t [0:13];
+    always_comb begin
+        t[0]  = 8'h5A;
+        t[1]  = sample_seq;
+        t[2]  = tick_count[63:56];   // alpha hi
+        t[3]  = tick_count[55:48];   // alpha lo
+        t[4]  = tick_count[47:40];   // beta hi
+        t[5]  = tick_count[39:32];   // beta lo
+        t[6]  = tick_count[31:24];   // gamma hi
+        t[7]  = tick_count[23:16];   // gamma lo
+        t[8]  = tick_count[15:8];    // delta hi
+        t[9]  = tick_count[7:0];     // delta lo
+        t[10] = {link_alive, drive_ok, found, enable, 4'b0000};
+        t[11] = 8'h00;
+        t[12] = 8'h00;
+        t[13] = 8'h00;
+        for (int i = 0; i < 13; i++) t[13] = t[13] + t[i];
+    end
+
+    // ---- Serial data out: shift the frame to the STM32 during the packet ----
+    // Own synchronizers for SCK/CE (spi_rx keeps its internal). Mode 0:
+    // load at CE rise so the MSB is ready before the first SCK rising edge,
+    // then shift on SCK falling edges (master samples on rising edges).
+    logic [2:0] sck_s = 3'b000, cs_s = 3'b000;
+    always_ff @(posedge clk) begin
+        sck_s <= {sck_s[1:0], sck};
+        cs_s  <= {cs_s[1:0],  cs};
+    end
+    logic sck_fall, cs_rise;
+    assign sck_fall = ~sck_s[1] &  sck_s[2];
+    assign cs_rise  =  cs_s[1]  & ~cs_s[2];
+
+    logic [111:0] tx_shift = '0;
+    always_ff @(posedge clk) begin
+        if (cs_rise)
+            tx_shift <= {t[0], t[1], t[2], t[3], t[4], t[5], t[6],
+                         t[7], t[8], t[9], t[10], t[11], t[12], t[13]};
+        else if (cs_s[1] && sck_fall)
+            tx_shift <= {tx_shift[110:0], 1'b0};
+    end
+    assign sdo = tx_shift[111];
 
 endmodule
