@@ -39,6 +39,9 @@ const char *HOME_SSID = "your-wifi";   // only used if USE_ACCESS_POINT = 0
 const char *HOME_PASS = "your-password";
 
 #define ENABLE_CAMERA       1       // 0 = control page only, no picture
+#define CAMERA_VFLIP        1       // camera mounted upside down: VFLIP 1 + HMIRROR 1 = rotate 180°
+#define CAMERA_HMIRROR      1       // if the picture is now mirrored (text backwards), set this to 0
+#define CAMERA_SIZE         FRAMESIZE_QVGA   // 320x240 (fast). FRAMESIZE_VGA = 640x480 (slower)
 #define LINK_RX_PIN         13      // from STM32 PB6
 #define LINK_TX_PIN         14      // to   STM32 PB7
 #define LINK_BAUD           115200
@@ -209,16 +212,22 @@ static bool startCamera() {
   c.ledc_timer   = LEDC_TIMER_0;
   c.ledc_channel = LEDC_CHANNEL_0;
   c.pixel_format = PIXFORMAT_JPEG;
-  c.frame_size   = FRAMESIZE_QVGA;            // 320 x 240: low delay for driving
+  c.frame_size   = CAMERA_SIZE;
   c.jpeg_quality = 12;                        // 10..63, lower = better picture
   c.fb_count     = psramFound() ? 2 : 1;
   c.fb_location  = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   c.grab_mode    = CAMERA_GRAB_LATEST;        // always the newest frame
   esp_err_t err = esp_camera_init(&c);
   if (err != ESP_OK) {
-    Serial.printf("Camera init failed (0x%x). Control page still works.\n", err);
+    Serial.printf("Camera init failed (0x%x). Check the ribbon cable. Control page still works.\n", err);
     return false;
   }
+  sensor_t *s = esp_camera_sensor_get();
+  if (s) {
+    s->set_vflip(s, CAMERA_VFLIP);
+    s->set_hmirror(s, CAMERA_HMIRROR);
+  }
+  Serial.println("Camera OK: picture at http://192.168.4.1:81/stream");
   return true;
 }
 
