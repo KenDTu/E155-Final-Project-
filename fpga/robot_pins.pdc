@@ -13,8 +13,19 @@ ldc_set_location -site {45} [get_ports {motor_vector[7]}]
 ldc_set_location -site {42} [get_ports {led_rx}]
 ldc_set_location -site {38} [get_ports {led_found}]
 ldc_set_location -site {28} [get_ports {led_drive}]
+<<<<<<< HEAD
 ldc_set_location -site {4} [get_ports {quad_encoder[3]}]
 ldc_set_location -site {48} [get_ports {quad_encoder[2]}]
 ldc_set_location -site {47} [get_ports {quad_encoder[1]}]
 ldc_set_location -site {2} [get_ports {quad_encoder[0]}]
+=======
+
+# Wheel speed telemetry (added 10 Dec 2026)
+# Encoder channel A per motor (B unwired): alpha P4, beta P48, gamma P47, delta P2
+ldc_set_location -site {4}  [get_ports {quad_encoder[3]}]
+ldc_set_location -site {48} [get_ports {quad_encoder[2]}]
+ldc_set_location -site {47} [get_ports {quad_encoder[1]}]
+ldc_set_location -site {2}  [get_ports {quad_encoder[0]}]
+# Serial data out to STM32 MISO (PB4); E155 dev board SW7 switch 7 must be ON
+>>>>>>> 87c409cba1a9704d76e5290bcb5292f78e5f61fd
 ldc_set_location -site {12} [get_ports {sdo}]
