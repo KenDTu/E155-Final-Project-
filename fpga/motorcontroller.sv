@@ -2,65 +2,119 @@
 // Author: Ken TU
 // Email: ktu@g.hmc.edu
 // Date of Creation: 11/16/2026
-// Purpose: Deliver control signals to the H-bridge for each of the four motor's direction and velocity using a PWM
+// Purpose: Deliver control signals to the H-bridge for each of the four motor's
+//          direction and velocity using a PWM over an SPI link.
 
 `timescale 1ns/1ps
 
-// Instantiate Motor Controller for One Motor
-// Outputs the PWM signal to the X_enable, and provide each directions motor_vector i.e. which direction each wheel has to spin in order to translate in x-y 
-// to the [IN1 IN2], or [IN3 IN4] on the H-bridge
-module motorcontroller(
-  input logic enable,
-  input logic reset,
-  //input logic [1:0] direction,   // TODO: which direction is the robot moving? from MCU
-  input logic quad_encoder, // inputs the value from a single wheel's quad encoder
-  output logic [7:0] motor_vector, // which wheels rotates in which direction -- alpha, beta, gamma, delta, CW ACW 4x
-  output logic quad_encoder_tick // value for when the quad encoder ticks
+module motorcontroller #(
+    parameter int DATA_W = 8
+) (
+    input  logic              enable,
+    input  logic              reset,
+    input  logic              quad_encoder,     // Single wheel quad encoder input
+    output logic [7:0]        motor_vector,     // Wheel direction vector (alpha..delta)
+    output logic              quad_encoder_tick,
+
+    // SPI 4 lines (FPGA is Master, ESP32 is Slave)
+    output logic              spi_sck,          // Pin 18: SCK
+    output logic              spi_sdo_mosi,     // Pin 13: MOSI (FPGA -> ESP32)
+    input  logic              spi_sdi_miso,     // Pin 12: MISO (ESP32 -> FPGA)
+    output logic              spi_cs_n          // Pin 20: Active-low CS_n
 );
 
-    // =========== HARD CODED VALUES from MCU ===========
-    logic [1:0] direction = 2'b11; // forward 00, backward 01, left 10, right 11
+    // Active-low reset derived from top-level `reset`
+    logic              rst_n;
+    logic              en_n;
+    logic              int_osc;
 
-    logic rst_n = 1'b1; // reset value
-    logic en_n  = 1'b1; // enable value
-    logic duty = 32'd10_000; // duty value
+    // SPI wrapper & FSM interconnect signals
+    logic              spi_busy;
+    logic              spi_rx_valid;
+    logic [DATA_W-1:0] spi_rx_data;
+    logic              spi_start;
+    logic [DATA_W-1:0] spi_tx_data;
+    logic [1:0]        direction;
+    logic              cmd_updated;
 
-    // ============== END OF HARD CODED VALUES =========
-
-    // Value of the PWM to send to H-bridge
-    logic vPWM = 1'b0;
-
-    logic pwm_out; // Edit of PWM TODO: DELETE this 
-
-    // Peiod of the PWM signal expressed in clock cycles
-    // multiply this value by the clock period to get the value in ns
-    logic [31:0] periodLength = 500;
-
-    // pulse width of the PWM signal expressed in clock cycles
-    // multiply this value by the clock period to get the value in ns
-    logic [31:0] pulseLength = 250;
-
-    // Data variables?
-    logic [31:0] counter = 0;
-
-    // NB: integer <=> logic signed [31:0]
+    assign rst_n = ~reset;
+    assign en_n  = enable;
 
     // Internal high-speed oscillator
-  	HSOSC #(.CLKHF_DIV(2'b01))
-		  hf_osc (.CLKHFPU(1'b1), .CLKHFEN(1'b1), .CLKHF(int_osc));
+    HSOSC #(.CLKHF_DIV(2'b01))
+        hf_osc (.CLKHFPU(1'b1), .CLKHFEN(1'b1), .CLKHF(int_osc));
 
-    // Instantiates counter to clock divide the internal clock
-    counter counter_alpha(.clk(int_osc), .reset(reset), .enable(enable));
+    // SPI physical/SB_SPI wrapper instance
+    sb_spi_wrapper #(.DATA_W(DATA_W)) u_sb_spi_wrapper (
+        .clk          (int_osc),
+        .rst_n        (rst_n),
+        .start        (spi_start),
+        .tx_data      (spi_tx_data),
+        .busy         (spi_busy),
+        .rx_valid     (spi_rx_valid),
+        .rx_data      (spi_rx_data),
+        .spi_sck      (spi_sck),
+        .spi_sdo_mosi (spi_sdo_mosi),
+        .spi_sdi_miso (spi_sdi_miso),
+        .spi_cs_n     (spi_cs_n)
+    );
 
-    // Instantiating rotation_driver_[alpha,..., gamma] to provide direction on motor
-    rotation_driver_alpha rotation_driver_alpha(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[7:6]));
-    rotation_driver_beta rotation_driver_beta(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[5:4]));
-    rotation_driver_gamma rotation_driver_gamma(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[3:2]));
-    rotation_driver_delta rotation_driver_delta(.clk(int_osc), .reset(rst_n), .enable(en_n), .direction(direction), .motor_vector(motor_vector[1:0]));
+    // Command exchange FSM
+    spi_controller_fsm #(.DATA_W(DATA_W)) u_spi_cmd_fsm (
+        .clk         (int_osc),
+        .rst_n       (rst_n),
+        .spi_busy    (spi_busy),
+        .spi_rx_valid(spi_rx_valid),
+        .spi_rx_data (spi_rx_data),
+        .spi_start   (spi_start),
+        .spi_tx_data (spi_tx_data),
+        .direction   (direction),
+        .cmd_updated (cmd_updated)
+    );
 
-    // Instantiate quadrature encoder which provides rotation data for 4 wheels
+    // Counter for clock division / PWM timing
+    counter counter_alpha (
+        .clk    (int_osc),
+        .reset  (reset),
+        .enable (enable)
+    );
 
-    // TODO adjust to do all four wheels -- doing one right now for verification
-    quadrature_encoder quadrature_encoder(.clk(int_osc), .reset(rst_n), .curr_quad_encoder_x(quad_encoder), .quad_encoder_tick(quad_encoder_tick));
+    // Wheel rotation drivers
+    rotation_driver_alpha rotation_driver_alpha (
+        .clk          (int_osc),
+        .reset        (rst_n),
+        .enable       (en_n),
+        .direction    (direction),
+        .motor_vector (motor_vector[7:6])
+    );
+    rotation_driver_beta rotation_driver_beta (
+        .clk          (int_osc),
+        .reset        (rst_n),
+        .enable       (en_n),
+        .direction    (direction),
+        .motor_vector (motor_vector[5:4])
+    );
+    rotation_driver_gamma rotation_driver_gamma (
+        .clk          (int_osc),
+        .reset        (rst_n),
+        .enable       (en_n),
+        .direction    (direction),
+        .motor_vector (motor_vector[3:2])
+    );
+    rotation_driver_delta rotation_driver_delta (
+        .clk          (int_osc),
+        .reset        (rst_n),
+        .enable       (en_n),
+        .direction    (direction),
+        .motor_vector (motor_vector[1:0])
+    );
+
+    // Quadrature encoder tracker
+    quadrature_encoder quadrature_encoder (
+        .clk                (int_osc),
+        .reset              (rst_n),
+        .curr_quad_encoder_x(quad_encoder),
+        .quad_encoder_tick  (quad_encoder_tick)
+    );
 
 endmodule
