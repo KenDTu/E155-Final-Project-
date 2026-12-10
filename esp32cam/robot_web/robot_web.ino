@@ -23,8 +23,10 @@
 //
 // Message format (same as mcu/lib/esp_protocol.h):
 //   ESP32 -> STM32 every 50 ms : $C,<M|T>,<vx>,<vy>,<wz>*HH
-//   STM32 -> ESP32 every 200 ms: $S,<M|T>,<found>,<x>,<y>,<w>,<h>,<vx>,<vy>,<wz>,<enabled>,<husky>,<ra>,<rb>,<rg>,<rd>*HH
-//     ra..rd = wheel rev/s * 100 (alpha beta gamma delta, magnitude only)
+//   STM32 -> ESP32 every 200 ms: $S,<M|T>,<found>,<x>,<y>,<w>,<h>,<vx>,<vy>,<wz>,<enabled>,<husky>,<up>,<rst>*HH
+//   STM32 -> ESP32 every 200 ms: $W,<ok>,<fl>,<fr>,<rl>,<rr>,<tfl>,<tfr>,<trl>,<trr>*HH
+//     wheel speeds from the encoders (channel A only): rev/s x 100, sign =
+//     commanded direction; totals in encoder ticks (240 = one wheel turn)
 //   HH = XOR of the characters between '$' and '*', in hex.
 
 #include <WiFi.h>
@@ -62,14 +64,25 @@ struct Control {                    // from the web page
 struct StmStatus {                  // from the STM32
   char     mode;
   int      found, x, y, w, h, vx, vy, wz, enabled, husky;
-  int      ra, rb, rg, rd;          // wheel rev/s * 100: alpha beta gamma delta
+  int      up;                      // STM32 uptime in seconds (-1 = old firmware)
+  char     rst;                     // why the STM32 last restarted ('B' = power/brown-out)
   uint32_t lastMs;                  // when the last valid line arrived (0 = never)
+};
+
+struct Wheels {                     // from the STM32 ($W line)
+  int      ok;                      // 1 = fresh, 0 = no FPGA reply
+  int      rps[4];                  // rev/s x 100: FL FR RL RR
+  long     total[4];                // encoder ticks since the STM32 started
+  uint32_t lastMs;                  // 0 = never
 };
 
 static portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 static Control   ctrl = { 'M', 0, 0, 0, 0 };
 static StmStatus stm  = {};
-static uint32_t  stmGood = 0, stmBad = 0;
+static Wheels    wheels = {};
+static uint32_t  stmGood = 0, stmBad = 0;     // status lines from the STM32
+static uint32_t  stmBytes = 0;                 // every byte heard from the STM32
+static uint32_t  stmRestarts = 0;              // times its uptime went backwards
 
 static httpd_handle_t webServer    = NULL;   // port 80: page + /cmd
 static httpd_handle_t streamServer = NULL;   // port 81: /stream
@@ -92,13 +105,32 @@ static bool parseStatusLine(const char *line, StmStatus &out) {
   if (xorChecksum(line + 1, star - line - 1) != cs) return false;
 
   StmStatus s = {};
-  char m;
-  int n = sscanf(line, "$S,%c,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d*",
-                 &m, &s.found, &s.x, &s.y, &s.w, &s.h, &s.vx, &s.vy, &s.wz,
-                 &s.enabled, &s.husky, &s.ra, &s.rb, &s.rg, &s.rd);
-  if (n != 15 || (m != 'M' && m != 'T')) return false;
+  char m, r = '?';
+  s.up = -1;
+  int n = sscanf(line, "$S,%c,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%c*",
+                 &m, &s.found, &s.x, &s.y, &s.w, &s.h, &s.vx, &s.vy, &s.wz, &s.enabled, &s.husky, &s.up, &r);
+  if (n == 11) s.up = -1;                    // older STM32 firmware without up/rst
+  else if (n != 13) return false;
+  if (m != 'M' && m != 'T') return false;
   s.mode = m;
+  s.rst  = r;
   out = s;
+  return true;
+}
+
+// Checks the checksum and reads a "$W,..." wheel speed line.
+static bool parseWheelLine(const char *line, Wheels &out) {
+  const char *star = strchr(line, '*');
+  if (strncmp(line, "$W,", 3) != 0 || !star || strlen(star) != 3) return false;
+  unsigned cs;
+  if (sscanf(star + 1, "%2x", &cs) != 1) return false;
+  if (xorChecksum(line + 1, star - line - 1) != cs) return false;
+  Wheels w = {};
+  int n = sscanf(line, "$W,%d,%d,%d,%d,%d,%ld,%ld,%ld,%ld*",
+                 &w.ok, &w.rps[0], &w.rps[1], &w.rps[2], &w.rps[3],
+                 &w.total[0], &w.total[1], &w.total[2], &w.total[3]);
+  if (n != 9) return false;
+  out = w;
   return true;
 }
 
@@ -136,22 +168,43 @@ static esp_err_t cmdHandler(httpd_req_t *req) {
   c.lastPageMs = millis();
 
   StmStatus s;
+  Wheels    wh;
+  uint32_t  good, bad, bytes, restarts;
   portENTER_CRITICAL(&stateMux);
   ctrl = c;
   s = stm;
+  wh = wheels;
+  good = stmGood; bad = stmBad; bytes = stmBytes; restarts = stmRestarts;
   portEXIT_CRITICAL(&stateMux);
 
-  char json[320];
+  // Link counters, so the page can tell "silent" from "garbled"
+  char link[128];
+  snprintf(link, sizeof link,
+           "\"link\":{\"bytes\":%lu,\"good\":%lu,\"bad\":%lu,\"restarts\":%lu,\"up\":%d,\"rst\":\"%c\",\"age\":%ld}",
+           (unsigned long) bytes, (unsigned long) good, (unsigned long) bad, (unsigned long) restarts,
+           s.lastMs ? s.up : -1, (s.lastMs && s.rst) ? s.rst : '?',
+           s.lastMs ? (long) (millis() - s.lastMs) : -1L);
+
+  // Wheel speeds (null if no $W line for STM_TIMEOUT_MS)
+  char wjson[200];
+  if (wh.lastMs != 0 && (millis() - wh.lastMs) < STM_TIMEOUT_MS) {
+    snprintf(wjson, sizeof wjson,
+             "\"wheels\":{\"ok\":%d,\"rps\":[%d,%d,%d,%d],\"cnt\":[%ld,%ld,%ld,%ld]}",
+             wh.ok, wh.rps[0], wh.rps[1], wh.rps[2], wh.rps[3],
+             wh.total[0], wh.total[1], wh.total[2], wh.total[3]);
+  } else {
+    snprintf(wjson, sizeof wjson, "\"wheels\":null");
+  }
+
+  char json[640];
   bool stmOk = s.lastMs != 0 && (millis() - s.lastMs) < STM_TIMEOUT_MS;
   if (stmOk) {
     snprintf(json, sizeof json,
              "{\"mode\":\"%c\",\"stm\":{\"mode\":\"%c\",\"found\":%d,\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,"
-             "\"vx\":%d,\"vy\":%d,\"wz\":%d,\"en\":%d,\"husky\":%d,"
-             "\"ra\":%d,\"rb\":%d,\"rg\":%d,\"rd\":%d}}",
-             c.mode, s.mode, s.found, s.x, s.y, s.w, s.h, s.vx, s.vy, s.wz,
-             s.enabled, s.husky, s.ra, s.rb, s.rg, s.rd);
+             "\"vx\":%d,\"vy\":%d,\"wz\":%d,\"en\":%d,\"husky\":%d},%s,%s}",
+             c.mode, s.mode, s.found, s.x, s.y, s.w, s.h, s.vx, s.vy, s.wz, s.enabled, s.husky, link, wjson);
   } else {
-    snprintf(json, sizeof json, "{\"mode\":\"%c\",\"stm\":null}", c.mode);
+    snprintf(json, sizeof json, "{\"mode\":\"%c\",\"stm\":null,%s,%s}", c.mode, link, wjson);
   }
   httpd_resp_set_type(req, "application/json");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -268,7 +321,7 @@ void setup() {
 }
 
 void loop() {
-  static char     line[100];
+  static char     line[140];
   static int      len = 0;
   static bool     inLine = false;
   static uint32_t lastSend = 0, lastPrint = 0;
@@ -276,21 +329,40 @@ void loop() {
   // 1. Status lines from the STM32
   while (Link.available()) {
     char ch = (char) Link.read();
+    portENTER_CRITICAL(&stateMux);
+    stmBytes++;
+    portEXIT_CRITICAL(&stateMux);
     if (ch == '$') { inLine = true; len = 0; }
     if (!inLine || ch == '\r') continue;
     if (ch == '\n') {
       line[len] = '\0';
       inLine = false;
       StmStatus s;
-      if (parseStatusLine(line, s)) {
+      Wheels    w;
+      if (line[1] == 'W') {                  // wheel speeds
+        bool ok = parseWheelLine(line, w);
+        portENTER_CRITICAL(&stateMux);
+        if (ok) {
+          w.lastMs = millis();
+          if (w.lastMs == 0) w.lastMs = 1;
+          wheels = w;
+          stmGood++;
+        } else {
+          stmBad++;
+        }
+        portEXIT_CRITICAL(&stateMux);
+      } else if (parseStatusLine(line, s)) {
         s.lastMs = millis();
         if (s.lastMs == 0) s.lastMs = 1;     // 0 means "never"
         portENTER_CRITICAL(&stateMux);
+        if (stm.lastMs != 0 && s.up >= 0 && stm.up >= 0 && s.up < stm.up) stmRestarts++;
         stm = s;
-        portEXIT_CRITICAL(&stateMux);
         stmGood++;
+        portEXIT_CRITICAL(&stateMux);
       } else {
+        portENTER_CRITICAL(&stateMux);
         stmBad++;
+        portEXIT_CRITICAL(&stateMux);
       }
       continue;
     }
@@ -317,8 +389,9 @@ void loop() {
   // 3. Debug once per second
   if (now - lastPrint >= 1000) {
     lastPrint = now;
-    Serial.printf("clients %d | STM32 lines ok %lu bad %lu | mode %c\n",
-                  WiFi.softAPgetStationNum(), (unsigned long) stmGood, (unsigned long) stmBad, ctrl.mode);
+    Serial.printf("clients %d | STM32 bytes %lu, lines ok %lu bad %lu, restarts %lu, up %d s, reset '%c' | mode %c\n",
+                  WiFi.softAPgetStationNum(), (unsigned long) stmBytes, (unsigned long) stmGood,
+                  (unsigned long) stmBad, (unsigned long) stmRestarts, stm.up, stm.rst ? stm.rst : '?', ctrl.mode);
   }
   delay(2);
 }

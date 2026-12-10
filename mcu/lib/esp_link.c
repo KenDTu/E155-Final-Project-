@@ -95,7 +95,13 @@ static void sendByte(char c) {
 }
 
 void espLinkSendStatus(const EspStatus_t *st) {
-    char line[128];
+    char line[96];
     int n = espFormatStatus(st, line, sizeof line);
+    for (int i = 0; i < n; i++) sendByte(line[i]);
+}
+
+void espLinkSendWheels(const EspWheels_t *wh) {
+    char line[128];
+    int n = espFormatWheels(wh, line, sizeof line);
     for (int i = 0; i < n; i++) sendByte(line[i]);
 }
