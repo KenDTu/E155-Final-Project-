@@ -20,7 +20,7 @@ joystick driving and autonomous object tracking --- including mecanum
 crab-walk following --- while streaming video and per-wheel rev/s telemetry
 to the web page, and runs untethered from its battery. Every communication
 link is checksummed and a 200 ms FPGA watchdog stops the motors if commands
-stop arriving, so the system fails safe rather than running away.
+stop arriving, so the system comes to a halt.
 
 ![Figure 1: IoT AI Vision Robot affectionately called Transcend](images/robot.png)
 
