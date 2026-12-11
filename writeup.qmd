@@ -46,23 +46,13 @@ The ESP32-CAM is the operates the Wi-Fi, web server, camera, the STM32 is contro
 control decisions, mode logic, and the FPGA is the muscle providing deterministic
 motor PWM and encoder counting in hardware.
 
-```{mermaid}
-flowchart LR
-    User([User / phone browser]) <-->|Wi-Fi AP E155-Robot<br/>HTTP page + MJPEG stream| ESP[ESP32-CAM<br/>web server + OV2640]
-    ESP <-->|UART 115200<br/>$C commands / $S status| MCU[STM32L432KC<br/>control brain]
-    Husky[HuskyLens K210<br/>AI camera] -->|I2C bounding box<br/>20 Hz| MCU
-    MCU -->|SPI 14-byte command packet<br/>625 kHz, 20 Hz| FPGA[iCE40 UP5K FPGA<br/>mecanum mixing + PWM]
-    FPGA -->|14-byte telemetry frame<br/>on MISO, same transfer| MCU
-    FPGA -->|direction + 24 kHz PWM| L298N[2x L298N drivers]
-    L298N --> Motors[4x 25GA-370 mecanum motors]
-    Motors -->|encoder channel B<br/>one per wheel| FPGA
-```
+![Figure 2: System Block diagram](images/systemblockdiagram.png)
 
-Every link is checksummed, so noise can never move the robot: UART messages
-use an XOR checksum, and both SPI frames use a header byte plus a sum
-checksum. Safety is layered --- a physical enable switch (SW2) can stop the
-motors, the web joystick zeroes itself if the page goes silent, and an FPGA
-watchdog stops the motors if good command packets stop arriving for 200 ms.
+The robot is built from three processors. The ESP32-CAM is the face: it hosts the Wi-Fi access point and web server, streaming live video and taking joystick commands from a browser. The STM32 is the brain: at 20 Hz it polls the HuskyLens AI camera over I2C for the target's bounding box, runs the tracking controller or manual drive logic, and sends velocity commands to the FPGA. The iCE40 FPGA is the muscle: it mixes the velocity into four mecanum wheel commands, generates 24 kHz motor PWM through the L298N drivers, and measures all four wheel speeds from the motor encoders in hardware, reporting them back as telemetry that ends up on the web page.
+
+![Figure 3: Schematic](images/schematic.png)
+
+We connect wires with 
 
 ## Hardware
 
@@ -87,30 +77,23 @@ students who want to reuse them:
 ### HuskyLens K210 AI camera
 
 The HuskyLens runs its neural-network detection on-device and exposes the
-results over I2C (address `0x32`) or UART. We poll it over I2C from the
-STM32: request the learned blocks, read back each bounding box (x centre,
-y centre, width, height, ID), and pick the largest. Practical notes: train
-the target on the device first (button press), expect occasional dropped
-frames so design the controller to hold its last command briefly, and give
-I2C transactions timeouts with periodic reconnection so a camera glitch
-cannot hang the robot. It comfortably sustains our 20 Hz polling rate.
+results over I2C. We poll it over I2C from the
+STM32 by requesting the learned blocks, read back each bounding box (x centre,
+y centre, width, height, ID), and pick the largest. When setting up the object detection you have to 
+the target on the device first by pressing the button.
 
 ### ESP32-CAM (OV2640)
 
-The ESP32-CAM is both the Wi-Fi access point and the web server: it serves
+The ESP32-CAM is acts as the the Wi-Fi access point and the web server. It serves
 the control page over HTTP and the MJPEG camera stream on a second port
 (81), which keeps video latency from blocking control requests. It talks to
 the STM32 over UART2 (GPIO14 TX / GPIO13 RX, 115200 baud) using checksummed
-text lines. The one big gotcha is power: Wi-Fi transmit spikes draw around
-500 mA in bursts, and the board browns out and resets on a weak 5 V rail.
-Feed it from a stiff 5 V source with short wires and a 470--1000 uF bulk
-capacitor across its supply pins.
+text lines.
 
 ### 25GA-370 geared motors with quadrature encoders
 
 Each motor has a magnetic encoder producing two square waves 90 degrees
-apart, 12 pulses per motor-shaft revolution (120 per wheel revolution
-through the 1:10 gearbox). The encoders need their own 5 V supply and a
+apart. The encoders need their own 5 V supply and a
 common ground with the FPGA --- unpowered encoders produce perfectly clean
 zeros, as we discovered --- and the 5 V output must be level-shifted to the
 FPGA's 3.3 V logic. We decode one channel per motor in the FPGA (see
@@ -271,29 +254,20 @@ goes silent, so closing the browser tab stops the robot.
 
 ## Results
 
-Against our proposal specifications:
-
 - **Mode transitions** --- Manual and Object Tracking switch live from the
-  web page with no resets. (A separate line-tracking mode was dropped:
-  switching HuskyLens algorithms mid-run over I2C was not reliable, so we
-  prioritised one robust tracking mode.)
+  web page. Works reliably.
 - **Autonomous tracking** --- the robot keeps a learned target centred while
-  moving, sustaining tracking well beyond the proposed 5 seconds, including
-  crab-walk lateral following.
+  moving, sustaining tracking well beyond the proposed 5 seconds, however this is a little unreliable and slightly fuzzy depending on how many people there are in the room.
 - **Web server** --- live OV2640 stream, responsive controls, and telemetry,
   all from the ESP32-CAM's own access point.
-- **HuskyLens I2C** --- polled at 20 Hz, twice the proposed 10 Hz rate.
-  DMA was not implemented, as analysed above.
+- **HuskyLens I2C** --- polled at 20 Hz.
 - **Encoder decoding** --- all four wheels decoded in parallel in hardware,
   with live rev/s per wheel on the web page.
 - **Wheel synchronisation** --- hardware mecanum mixing drives all four
-  wheels in parallel; synchronisation was verified against the live RPM
-  readouts during forward, lateral, and rotational movement. Closed-loop
-  PID correction remains future work.
+  wheels in parallel.
 - **Encoder telemetry to the web page** --- delivered in real time over the
-  SPI link, via soft logic rather than the hard IP block, as explained above.
-- **Untethered operation** --- the robot runs from its battery with no USB
-  cables attached.
+  SPI link, via soft block.
+- **Untethered operation** --- the robot runs from its battery unethered.
 
 The codebase is about 5,100 lines in total: roughly 2,500 lines of C for the
 MCU, 1,600 lines of SystemVerilog for the FPGA, 770 lines for the ESP32-CAM,
@@ -308,43 +282,13 @@ against the FPGA design.
 | HuskyLens readout rate | >= 10 Hz | 20 Hz (every control cycle) |
 | Control loop rate | --- | 20 Hz |
 | Web command rate / status rate | responsive | 10 Hz commands, 5 Hz status + per-response update |
-| Tracking hold | >= 5 s centred while moving | Sustained tracking, verified by timing at checkoff |
+| Tracking hold | >= 5 s centred while moving | Inconsistent tracking|
 | Encoder resolution | individual RPMs | 240 ticks/rev, 0.042 rev/s resolution, 100 ms window |
 | Encoder max tick rate vs sampling | no missed counts | 2,400 ticks/s max vs 24 MHz sampling (~10,000x margin) |
 | Motor PWM | --- | 24 kHz, 1000-step duty |
 | Watchdog stop time | --- | Motors stop 200 ms after last good packet |
 | SPI command link | --- | 14 bytes at 625 kHz, 20 Hz, checksummed |
 | Codebase | --- | ~5,100 lines (2,500 C, 1,600 SystemVerilog, 770 ESP32, 220 testbench) |
-
-## Challenges and Lessons
-
-- **Hard IP vs. soft logic.** The Lattice SPI hard block looked like the
-  obvious telemetry path, but tool support (iCEcube2 vs. Radiant) and fixed
-  pin placement made it impractical on the dev board. A 30-line soft shift
-  register on the existing full-duplex link did the same job more simply.
-- **Pin constraints matter.** Our first telemetry build placed the encoder
-  and serial-out pins arbitrarily because the Radiant constraint file
-  (`.pdc`) was missing the new assignments --- the Jacquard `.pcf` had them,
-  but Radiant does not read `.pcf`. Checking the pinout report after every
-  build is now habit.
-- **Power is a system problem.** The robot only worked tethered at first:
-  feeding 5 V into a regulator input that needs 7--12 V sagged the logic
-  rail, and the ESP32-CAM browned out on Wi-Fi transmit spikes. Correct VIN,
-  the dev board power jumpers, bulk capacitance at the ESP32, and a common
-  ground fixed untethered operation. The encoders also taught us the obvious
-  lesson the hard way: unpowered encoders produce beautifully clean zeros.
-- **Checksums and watchdogs everywhere.** Every link validates its frames,
-  and the FPGA stops the motors 200 ms after commands stop. During
-  integration this turned potential runaway-robot debugging sessions into
-  calm, observable failures.
-
-## Future Work
-
-- Close the per-wheel velocity loops in the FPGA (PID around the existing
-  encoder measurement) for true synchronised wheel speeds under load.
-- Decode both quadrature channels for direction sensing and 4x resolution.
-- Add the line-tracking mode, switching HuskyLens algorithms from the web UI.
-- DMA-based HuskyLens readout to free the STM32 CPU for higher-rate control.
 
 
 ## Bill of Materials
