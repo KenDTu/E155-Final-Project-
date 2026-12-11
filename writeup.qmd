@@ -22,16 +22,9 @@ to the web page, and runs untethered from its battery. Every communication
 link is checksummed and a 200 ms FPGA watchdog stops the motors if commands
 stop arriving, so the system fails safe rather than running away.
 
-![Figure 1: IoT AI Vision Robot affectionately called Transcend](images/ivan.png)
+![Figure 1: IoT AI Vision Robot affectionately called Transcend](images/robot.png)
 
 ## Introduction
-
-Our E155 final project is an IoT AI vision robot that can be driven manually
-from a web page or left to autonomously track an object. A HuskyLens K210 AI
-camera detects and tracks a learned target, an ESP32-CAM hosts a private web
-server with a live video stream and driving controls, an STM32L432KC
-microcontroller acts as the brain, and an iCE40 UP5K FPGA (UPduino v3.1) drives
-the four mecanum wheels and measures their speeds from quadrature encoders.
 
 The robot has two modes, switchable live from the web interface:
 
@@ -42,16 +35,16 @@ The robot has two modes, switchable live from the web interface:
   hold its distance. Because the wheels are mecanum, it can also crab-walk
   sideways to follow lateral motion.
 
-The web page shows live telemetry throughout: current mode, whether the
+The web page shows live telemetry throughout for example the current mode, whether the
 target is seen and where, the commanded velocities, motor enable state, and
-the measured speed of each wheel in revolutions per second.
+the measured speed of each wheel in revolutions per second calculated in hardware from the FPGA.
+
 
 ## System Overview
-
-Three processors divide the work by what each does best. The ESP32-CAM is the
-face (Wi-Fi, web server, camera), the STM32 is the brain (vision data,
-control decisions, mode logic), and the FPGA is the muscle (deterministic
-motor PWM and encoder counting in hardware).
+There are three main processors in our system, the ESP32-CAM, the STM32 MCU, and the UPduino v3.1 FPGA. 
+The ESP32-CAM is the operates the Wi-Fi, web server, camera, the STM32 is controller orchestrating instructions as the brain by processing the vision data,
+control decisions, mode logic, and the FPGA is the muscle providing deterministic
+motor PWM and encoder counting in hardware.
 
 ```{mermaid}
 flowchart LR
@@ -356,17 +349,7 @@ against the FPGA design.
 
 ## Bill of Materials
 
-| Item | Part | Qty | Price | Source |
-|---|---|---|---|---|
-| ESP32-CAM + camera | OV2640 | 1 | $11.99 | Purchased |
-| AI camera | HuskyLens K210 | 1 | $34.90 | Purchased |
-| Motor drivers | L298N | 2 | --- | Stockroom |
-| Buck converter | LM2596 | 1 | --- | Stockroom |
-| MCU + FPGA | STM32L432KC + iCE40 UP5K (E155 kit) | 1 | --- | E155 kit |
-| Battery | Ovonic 4S LiPo 35C 2200 mAh | 1 | --- | Stockroom |
-| Motors | 25GA-370 with encoders | 4 | --- | Digital lab |
-| Mecanum wheels | --- | 4 | --- | Stockroom |
-| **Total purchased** | | | **$46.89** | |
+![Figure IDK: Bill of Materials](images/bom.png)
 
 ## Photos
 
@@ -385,14 +368,16 @@ against the FPGA design.
 
 ## References
 
+## References
+
+- [25GA-370 Motor and Encoder Datasheet](datasheets/25GA370-Motor.pdf)
+- [ESP32-CAM Datasheet](datasheets/ESP32-CAM-1.pdf)
+- [ESP32-CAM Datasheet 2](datasheets/ESP32-CAM-datasheet-2.pdf)
+- [L298N Motor Driver Datasheet](datasheets/L298N-Motor-Driver.pdf)
+- [LM2596 Buck Converter Datasheet](datasheets/LM2596-Buck-Converter.pdf)
 - E155 course resources: <https://hmc-e155.github.io/resources/>
-- HuskyLens documentation, DFRobot
-- ESP32-CAM / OV2640 documentation, Espressif
 - iCE40 UltraPlus family data sheet, Lattice Semiconductor
-- UPduino v3.1 documentation and schematic
 - STM32L432KC datasheet and reference manual, STMicroelectronics
-- L298N dual H-bridge driver datasheet, STMicroelectronics
-- 25GA-370 motor and encoder datasheet
 
 ## Acknowledgements
 
