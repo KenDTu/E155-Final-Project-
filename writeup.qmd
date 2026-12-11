@@ -368,10 +368,6 @@ against the FPGA design.
 
 ## References
 
-## References
-
-## References
-
 - [25GA-370 Motor and Encoder Datasheet](datasheets/25GA370_Motor.pdf)
 - [ESP32-CAM Datasheet](datasheets/ESP32-CAM_1.pdf)
 - [ESP32-CAM Datasheet 2](datasheets/ESP32-CAM_datasheet_2.pdf)
