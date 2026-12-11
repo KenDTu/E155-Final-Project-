@@ -292,7 +292,7 @@ window.Quarto = {
 <figcaption>Figure 3: Schematic</figcaption>
 </figure>
 </div>
-<p>We connect wires with</p>
+<p>The schematic shows how the robot’s three processors, sensors are wired together and powered. The HuskyLens AI camera connects to the STM32 over I2C, and the ESP32-CAM exchanges UART messages with the STM32. The STM32 and FPGA communicate over SPI, and the FPGA returns wheel-speed telemetry, routed to the STM32’s MISO through switch 7 of the SW7 DIP bank. The FPGA’s eight motor_vector outputs drive the direction and PWM inputs of the two L298N H-bridges, which power the four 25GA-370 mecanum motors. Each motor’s encoder channel B feeds back into the FPGA (α P4, β P48, γ P47, δ P2) through level shifting from the encoders’ 5 V supply to the FPGA’s 3.3 V logic, closing the measurement loop that produces the live per-wheel rev/s shown on the web page.</p>
 </section>
 <section id="hardware" class="level2">
 <h2 class="anchored" data-anchor-id="hardware">Hardware</h2>
