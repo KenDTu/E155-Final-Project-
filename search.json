@@ -1,5 +1,54 @@
 [
   {
+    "objectID": "blog.html",
+    "href": "blog.html",
+    "title": "E155 Blog",
+    "section": "",
+    "text": "Week 1 Reflections - Ken\n\n\nSetting up what kinds of tasks need to be completed\n\n\n\n\n\nNov 14, 2026\n\n\nKen Tu\n\n\n\n\n\n\n\n\n\n\n\n\nHello Quarto\n\n\nWelcome to my Quarto portfolio\n\n\n\n\n\nAug 23, 2024\n\n\nJosh Brake\n\n\n\n\n\nNo matching items"
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "E155 Final Project",
+    "section": "",
+    "text": "Hey, we’re Ken and Ivan, and this is our E155 Microprocessors Final Project: a mecanum-wheeled robot that tracks objects autonomously with a HuskyLens AI camera, streams live video from an ESP32-CAM web server, and measures every wheel’s speed in an FPGA.\nCheck out our Final Project writeup, or browse the source code on GitHub."
+  },
+  {
+    "objectID": "index.html#meet-the-team",
+    "href": "index.html#meet-the-team",
+    "title": "E155 Final Project",
+    "section": "Meet the Team",
+    "text": "Meet the Team\n\n\n\n\n\nIvan Jimenez Pineda\n\n\n\nIvan Jimenez Pineda\n\nIvan led the STM32 firmware: HuskyLens I2C communication, the object tracking controller, and the checksummed protocol between the ESP32-CAM, the microcontroller, and the FPGA.\nIvan’s LinkedIn\n\n\n\n\n\n\ngitting boba @ tpumps\n\n\n\nKen Tu\nKen is a senior at Harvey Mudd College studying Engineering with a concentration in Chinese, graduating in May 2027. He led the FPGA design — mecanum drive, quadrature encoder decoding and wheel-speed telemetry. He is interested in robotics engineering: AI meeting the physical world.\nKen’s LinkedIn"
+  },
+  {
+    "objectID": "index.html#the-robot",
+    "href": "index.html#the-robot",
+    "title": "E155 Final Project",
+    "section": "The Robot",
+    "text": "The Robot\n\n\nManual Drive — joystick control from the web page, with live video\nObject Tracking — autonomous following, including mecanum crab-walk\nLive telemetry — per-wheel rev/s measured in the FPGA, shown on the control page\n\nRead the full writeup · GitHub repository"
+  },
+  {
+    "objectID": "posts/wk1reflections.html",
+    "href": "posts/wk1reflections.html",
+    "title": "Week 1 Reflections - Ken",
+    "section": "",
+    "text": "Summary of what was accomplished"
+  },
+  {
+    "objectID": "posts/wk1reflections.html#summary",
+    "href": "posts/wk1reflections.html#summary",
+    "title": "Week 1 Reflections - Ken",
+    "section": "",
+    "text": "Summary of what was accomplished"
+  },
+  {
+    "objectID": "posts/wk1reflections.html#reflections-on-final-project",
+    "href": "posts/wk1reflections.html#reflections-on-final-project",
+    "title": "Week 1 Reflections - Ken",
+    "section": "Reflections on Final Project",
+    "text": "Reflections on Final Project\nhere are some reflections"
+  },
+  {
     "objectID": "writeup.html",
     "href": "writeup.html",
     "title": "IoT AI Computer Vision Robot",
@@ -117,54 +166,5 @@
     "title": "IoT AI Computer Vision Robot",
     "section": "Links",
     "text": "Links\n\nGitHub repository\nIvan’s LinkedIn\nKen’s LinkedIn"
-  },
-  {
-    "objectID": "blog.html",
-    "href": "blog.html",
-    "title": "E155 Blog",
-    "section": "",
-    "text": "Week 1 Reflections - Ken\n\n\nSetting up what kinds of tasks need to be completed\n\n\n\n\n\nNov 14, 2026\n\n\nKen Tu\n\n\n\n\n\n\n\n\n\n\n\n\nHello Quarto\n\n\nWelcome to my Quarto portfolio\n\n\n\n\n\nAug 23, 2024\n\n\nJosh Brake\n\n\n\n\n\nNo matching items"
-  },
-  {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "E155 Final Project",
-    "section": "",
-    "text": "Hey, we’re Ken and Ivan, and this is our E155 Microprocessors Final Project: a mecanum-wheeled robot that tracks objects autonomously with a HuskyLens AI camera, streams live video from an ESP32-CAM web server, and measures every wheel’s speed in an FPGA.\nCheck out our Final Project writeup, or browse the source code on GitHub."
-  },
-  {
-    "objectID": "index.html#meet-the-team",
-    "href": "index.html#meet-the-team",
-    "title": "E155 Final Project",
-    "section": "Meet the Team",
-    "text": "Meet the Team\n\n\n\n\n\nIvan Jimenez Pineda\n\n\n\nIvan Jimenez Pineda\n\nIvan led the STM32 firmware: HuskyLens I2C communication, the object tracking controller, and the checksummed protocol between the ESP32-CAM, the microcontroller, and the FPGA.\nIvan’s LinkedIn\n\n\n\n\n\n\ngitting boba @ tpumps\n\n\n\nKen Tu\nKen is a senior at Harvey Mudd College studying Engineering with a concentration in Chinese, graduating in May 2027. He led the FPGA design — mecanum drive, quadrature encoder decoding and wheel-speed telemetry. He is interested in robotics engineering: AI meeting the physical world.\nKen’s LinkedIn"
-  },
-  {
-    "objectID": "index.html#the-robot",
-    "href": "index.html#the-robot",
-    "title": "E155 Final Project",
-    "section": "The Robot",
-    "text": "The Robot\n\n\nManual Drive — joystick control from the web page, with live video\nObject Tracking — autonomous following, including mecanum crab-walk\nLive telemetry — per-wheel rev/s measured in the FPGA, shown on the control page\n\nRead the full writeup · GitHub repository"
-  },
-  {
-    "objectID": "posts/wk1reflections.html",
-    "href": "posts/wk1reflections.html",
-    "title": "Week 1 Reflections - Ken",
-    "section": "",
-    "text": "Summary of what was accomplished"
-  },
-  {
-    "objectID": "posts/wk1reflections.html#summary",
-    "href": "posts/wk1reflections.html#summary",
-    "title": "Week 1 Reflections - Ken",
-    "section": "",
-    "text": "Summary of what was accomplished"
-  },
-  {
-    "objectID": "posts/wk1reflections.html#reflections-on-final-project",
-    "href": "posts/wk1reflections.html#reflections-on-final-project",
-    "title": "Week 1 Reflections - Ken",
-    "section": "Reflections on Final Project",
-    "text": "Reflections on Final Project\nhere are some reflections"
   }
 ]
