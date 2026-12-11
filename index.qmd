@@ -1,22 +1,57 @@
 ---
 title: "E155 Final Project"
-image: images/headshot.png
-about:
-  template: jolla
-  links:
-    - icon: linkedin
-      text: Ivan's LinkedIn
-      href: https://www.linkedin.com/in/ivan-jimenez-pineda/
-    - icon: linkedin
-      text: Ken's LinkedIn
-      href: https://www.linkedin.com/in/kendtu/
-    - icon: github
-      text: Github
-      href: https://github.com/KenDTu/E155-Final-Project-
+subtitle: "IoT AI Computer Vision Robot"
+toc: false
 ---
 
-Hey we're Ken and Ivan and this is our E155 Microprocessors Final Project.
+Hey, we're Ken and Ivan, and this is our E155 Microprocessors Final Project:
+a mecanum-wheeled robot that tracks objects autonomously with a HuskyLens AI
+camera, streams live video from an ESP32-CAM web server, and measures every
+wheel's speed in an FPGA.
 
-Check out our [Final Project](writeup.qmd)
+Check out our [Final Project writeup](writeup.qmd), or browse the
+[source code on GitHub](https://github.com/KenDTu/E155-Final-Project-).
 
-[Link to Github](https://github.com/KenDTu/E155-Final-Project-)
+## Meet the Team
+
+::: {.grid}
+
+::: {.g-col-6}
+![Ivan Jimenez Pineda](images/ivan.png)
+
+### Ivan Jimenez Pineda
+
+<!-- TODO: Ivan --- replace this with 2-3 sentences about yourself. -->
+
+Ivan led the STM32 firmware: HuskyLens I2C communication, the object
+tracking controller, and the checksummed protocol between the ESP32-CAM,
+the microcontroller, and the FPGA.
+
+[Ivan's LinkedIn](https://www.linkedin.com/in/ivan-jimenez-pineda/)
+:::
+
+::: {.g-col-6}
+![gitting boba @ tpumps](images/ken.png)
+
+### Ken Tu
+
+Ken is a senior at Harvey Mudd College studying Engineering with a concentration in Chinese, graduating in May 2027. He led the FPGA design --- mecanum drive, quadrature encoder decoding and wheel-speed telemetry. He
+is interested in robotics engineering: AI meeting the physical world.
+
+[Ken's LinkedIn](https://www.linkedin.com/in/kendtu/)
+:::
+
+:::
+
+## The Robot
+
+<!-- TODO: add a photo of the finished robot, e.g.
+     ![Our robot](images/robot.jpg){width=80% fig-align="center"} -->
+
+- **Manual Drive** --- joystick control from the web page, with live video
+- **Object Tracking** --- autonomous following, including mecanum crab-walk
+- **Live telemetry** --- per-wheel rev/s measured in the FPGA, shown on the
+  control page
+
+[Read the full writeup](writeup.qmd) ·
+[GitHub repository](https://github.com/KenDTu/E155-Final-Project-)

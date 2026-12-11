@@ -7,6 +7,23 @@ date: "12/10/2026"
 toc: true
 ---
 
+## Abstract
+
+We built an IoT AI vision robot which serves two functions. The first is to be manually 
+controlled by a digital joystick on a web server. The second is an autonomous mode where the robot will track a user and follow their movement. A HuskyLens K210 camera
+detects and tracks a learned target, an ESP32-CAM hosts a private web server
+with live video and driving controls, an STM32L432KC microcontroller makes
+the control decisions at 20 Hz, and an iCE40 UP5K FPGA performs the mecanum
+wheel mixing, generates 24 kHz adjustable motor PWM, and measures all four wheel speeds
+from quadrature encoders in hardware. The robot can switch between live between manual
+joystick driving and autonomous object tracking --- including mecanum
+crab-walk following --- while streaming video and per-wheel rev/s telemetry
+to the web page, and runs untethered from its battery. Every communication
+link is checksummed and a 200 ms FPGA watchdog stops the motors if commands
+stop arriving, so the system fails safe rather than running away.
+
+![Figure 1: IoT AI Vision Robot affectionately called Transcend](images/ivan.png)
+
 ## Introduction
 
 Our E155 final project is an IoT AI vision robot that can be driven manually
@@ -68,6 +85,44 @@ watchdog stops the motors if good command packets stop arriving for 200 ms.
 
 The four wheels are named by position: **alpha** front-left, **beta**
 front-right, **gamma** rear-left, **delta** rear-right.
+
+## New Hardware
+
+Three pieces of hardware were new to us in this project. Notes for future
+students who want to reuse them:
+
+### HuskyLens K210 AI camera
+
+The HuskyLens runs its neural-network detection on-device and exposes the
+results over I2C (address `0x32`) or UART. We poll it over I2C from the
+STM32: request the learned blocks, read back each bounding box (x centre,
+y centre, width, height, ID), and pick the largest. Practical notes: train
+the target on the device first (button press), expect occasional dropped
+frames so design the controller to hold its last command briefly, and give
+I2C transactions timeouts with periodic reconnection so a camera glitch
+cannot hang the robot. It comfortably sustains our 20 Hz polling rate.
+
+### ESP32-CAM (OV2640)
+
+The ESP32-CAM is both the Wi-Fi access point and the web server: it serves
+the control page over HTTP and the MJPEG camera stream on a second port
+(81), which keeps video latency from blocking control requests. It talks to
+the STM32 over UART2 (GPIO14 TX / GPIO13 RX, 115200 baud) using checksummed
+text lines. The one big gotcha is power: Wi-Fi transmit spikes draw around
+500 mA in bursts, and the board browns out and resets on a weak 5 V rail.
+Feed it from a stiff 5 V source with short wires and a 470--1000 uF bulk
+capacitor across its supply pins.
+
+### 25GA-370 geared motors with quadrature encoders
+
+Each motor has a magnetic encoder producing two square waves 90 degrees
+apart, 12 pulses per motor-shaft revolution (120 per wheel revolution
+through the 1:10 gearbox). The encoders need their own 5 V supply and a
+common ground with the FPGA --- unpowered encoders produce perfectly clean
+zeros, as we discovered --- and the 5 V output must be level-shifted to the
+FPGA's 3.3 V logic. We decode one channel per motor in the FPGA (see
+[Encoder decoding](#encoder-decoding-and-wheel-speed)); wiring both
+channels would add direction sensing and 4x resolution.
 
 ## MCU: STM32L432KC
 
@@ -252,6 +307,22 @@ MCU, 1,600 lines of SystemVerilog for the FPGA, 770 lines for the ESP32-CAM,
 plus a SystemVerilog testbench that replays real MCU-generated packets
 against the FPGA design.
 
+
+### Quantitative results
+
+| Measurement | Proposal target | Achieved |
+|---|---|---|
+| HuskyLens readout rate | >= 10 Hz | 20 Hz (every control cycle) |
+| Control loop rate | --- | 20 Hz |
+| Web command rate / status rate | responsive | 10 Hz commands, 5 Hz status + per-response update |
+| Tracking hold | >= 5 s centred while moving | Sustained tracking, verified by timing at checkoff |
+| Encoder resolution | individual RPMs | 240 ticks/rev, 0.042 rev/s resolution, 100 ms window |
+| Encoder max tick rate vs sampling | no missed counts | 2,400 ticks/s max vs 24 MHz sampling (~10,000x margin) |
+| Motor PWM | --- | 24 kHz, 1000-step duty |
+| Watchdog stop time | --- | Motors stop 200 ms after last good packet |
+| SPI command link | --- | 14 bytes at 625 kHz, 20 Hz, checksummed |
+| Codebase | --- | ~5,100 lines (2,500 C, 1,600 SystemVerilog, 770 ESP32, 220 testbench) |
+
 ## Challenges and Lessons
 
 - **Hard IP vs. soft logic.** The Lattice SPI hard block looked like the
@@ -281,6 +352,66 @@ against the FPGA design.
 - Decode both quadrature channels for direction sensing and 4x resolution.
 - Add the line-tracking mode, switching HuskyLens algorithms from the web UI.
 - DMA-based HuskyLens readout to free the STM32 CPU for higher-rate control.
+
+
+## Bill of Materials
+
+| Item | Part | Qty | Price | Source |
+|---|---|---|---|---|
+| ESP32-CAM + camera | OV2640 | 1 | $11.99 | Purchased |
+| AI camera | HuskyLens K210 | 1 | $34.90 | Purchased |
+| Motor drivers | L298N | 2 | --- | Stockroom |
+| Buck converter | LM2596 | 1 | --- | Stockroom |
+| MCU + FPGA | STM32L432KC + iCE40 UP5K (E155 kit) | 1 | --- | E155 kit |
+| Battery | Ovonic 4S LiPo 35C 2200 mAh | 1 | --- | Stockroom |
+| Motors | 25GA-370 with encoders | 4 | --- | Digital lab |
+| Mecanum wheels | --- | 4 | --- | Stockroom |
+| **Total purchased** | | | **$46.89** | |
+
+## Photos
+
+<!-- TODO: replace with photos of the finished robot, wiring, and web page.
+     Save images under images/ and reference them like:
+     ![The finished robot](images/robot.jpg) -->
+
+*Photos of the finished design to be added.*
+
+## Video
+
+<!-- TODO: link the demonstration video from the course Google Drive folder,
+     titled JimenezPineda_Tu_<VideoName>. -->
+
+*Demonstration video to be added.*
+
+## References
+
+- E155 course resources: <https://hmc-e155.github.io/resources/>
+- HuskyLens documentation, DFRobot
+- ESP32-CAM / OV2640 documentation, Espressif
+- iCE40 UltraPlus family data sheet, Lattice Semiconductor
+- UPduino v3.1 documentation and schematic
+- STM32L432KC datasheet and reference manual, STMicroelectronics
+- L298N dual H-bridge driver datasheet, STMicroelectronics
+- 25GA-370 motor and encoder datasheet
+
+## Acknowledgements
+
+Thank you to Prof. Josh Brake and the E155 teaching team for the course,
+the development board, and the lab support, and to the stockroom for parts.
+<!-- TODO: add anyone else who helped. -->
+
+## Team Bios
+
+**Ivan Jimenez Pineda** --- Harvey Mudd College, Engineering.
+<!-- TODO: 2-3 sentences: background, role on the project (STM32 firmware,
+     HuskyLens I2C, tracking controller, web protocol), interests. -->
+
+**Ken Tu** --- Harvey Mudd College, B.S. Engineering (Chinese minor),
+graduating May 2027. Ken led the FPGA design: the mecanum drive pipeline,
+quadrature encoder decoding and wheel-speed telemetry, the SPI link, and
+the system integration and power debugging that got the robot running
+untethered. He is interested in robotics engineering --- AI meeting the
+physical world.
 
 ## Links
 
