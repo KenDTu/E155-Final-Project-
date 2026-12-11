@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Ivan Jimenez Pineda">
+<meta name="author" content="Ken Tu">
+<meta name="dcterms.date" content="2026-12-10">
+
+<title>IoT AI Computer Vision Robot – E155 Final Project</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-445b8638c3d06994fee0907d791121c4.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">E155 Final Project</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="./index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link active" href="./writeup.html" aria-current="page"> 
+<span class="menu-text">Final Report</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#abstract" id="toc-abstract" class="nav-link active" data-scroll-target="#abstract">Abstract</a></li>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link" data-scroll-target="#introduction">Introduction</a></li>
+  <li><a href="#system-overview" id="toc-system-overview" class="nav-link" data-scroll-target="#system-overview">System Overview</a></li>
+  <li><a href="#hardware" id="toc-hardware" class="nav-link" data-scroll-target="#hardware">Hardware</a></li>
+  <li><a href="#new-hardware" id="toc-new-hardware" class="nav-link" data-scroll-target="#new-hardware">New Hardware</a>
+  <ul class="collapse">
+  <li><a href="#huskylens-k210-ai-camera" id="toc-huskylens-k210-ai-camera" class="nav-link" data-scroll-target="#huskylens-k210-ai-camera">HuskyLens K210 AI camera</a></li>
+  <li><a href="#esp32-cam-ov2640" id="toc-esp32-cam-ov2640" class="nav-link" data-scroll-target="#esp32-cam-ov2640">ESP32-CAM (OV2640)</a></li>
+  <li><a href="#ga-370-geared-motors-with-quadrature-encoders" id="toc-ga-370-geared-motors-with-quadrature-encoders" class="nav-link" data-scroll-target="#ga-370-geared-motors-with-quadrature-encoders">25GA-370 geared motors with quadrature encoders</a></li>
+  </ul></li>
+  <li><a href="#mcu-stm32l432kc" id="toc-mcu-stm32l432kc" class="nav-link" data-scroll-target="#mcu-stm32l432kc">MCU: STM32L432KC</a>
+  <ul class="collapse">
+  <li><a href="#uart-protocol-esp32---stm32" id="toc-uart-protocol-esp32---stm32" class="nav-link" data-scroll-target="#uart-protocol-esp32---stm32">UART protocol (ESP32 &lt;-&gt; STM32)</a></li>
+  </ul></li>
+  <li><a href="#fpga-ice40-up5k" id="toc-fpga-ice40-up5k" class="nav-link" data-scroll-target="#fpga-ice40-up5k">FPGA: iCE40 UP5K</a>
+  <ul class="collapse">
+  <li><a href="#mecanum-mixing" id="toc-mecanum-mixing" class="nav-link" data-scroll-target="#mecanum-mixing">Mecanum mixing</a></li>
+  <li><a href="#spi-command-packet-stm32---fpga" id="toc-spi-command-packet-stm32---fpga" class="nav-link" data-scroll-target="#spi-command-packet-stm32---fpga">SPI command packet (STM32 -&gt; FPGA)</a></li>
+  <li><a href="#encoder-decoding-and-wheel-speed" id="toc-encoder-decoding-and-wheel-speed" class="nav-link" data-scroll-target="#encoder-decoding-and-wheel-speed">Encoder decoding and wheel speed</a></li>
+  <li><a href="#telemetry-frame-fpga---stm32" id="toc-telemetry-frame-fpga---stm32" class="nav-link" data-scroll-target="#telemetry-frame-fpga---stm32">Telemetry frame (FPGA -&gt; STM32)</a></li>
+  </ul></li>
+  <li><a href="#esp32-cam-web-server" id="toc-esp32-cam-web-server" class="nav-link" data-scroll-target="#esp32-cam-web-server">ESP32-CAM Web Server</a></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results">Results</a>
+  <ul class="collapse">
+  <li><a href="#quantitative-results" id="toc-quantitative-results" class="nav-link" data-scroll-target="#quantitative-results">Quantitative results</a></li>
+  </ul></li>
+  <li><a href="#bill-of-materials" id="toc-bill-of-materials" class="nav-link" data-scroll-target="#bill-of-materials">Bill of Materials</a></li>
+  <li><a href="#photos" id="toc-photos" class="nav-link" data-scroll-target="#photos">Photos</a></li>
+  <li><a href="#video" id="toc-video" class="nav-link" data-scroll-target="#video">Video</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#acknowledgements" id="toc-acknowledgements" class="nav-link" data-scroll-target="#acknowledgements">Acknowledgements</a></li>
+  <li><a href="#team-bios" id="toc-team-bios" class="nav-link" data-scroll-target="#team-bios">Team Bios</a></li>
+  <li><a href="#links" id="toc-links" class="nav-link" data-scroll-target="#links">Links</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">IoT AI Computer Vision Robot</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Authors</div>
+    <div class="quarto-title-meta-contents">
+             <p>Ivan Jimenez Pineda </p>
+             <p>Ken Tu </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 10, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="abstract" class="level2">
+<h2 class="anchored" data-anchor-id="abstract">Abstract</h2>
+<p>We built an IoT AI vision robot which serves two functions. The first is to be manually controlled by a digital joystick on a web server. The second is an autonomous mode where the robot will track a user and follow their movement. A HuskyLens K210 camera detects and tracks a learned target, an ESP32-CAM hosts a private web server with live video and driving controls, an STM32L432KC microcontroller makes the control decisions at 20 Hz, and an iCE40 UP5K FPGA performs the mecanum wheel mixing, generates 24 kHz adjustable motor PWM, and measures all four wheel speeds from quadrature encoders in hardware. The robot can switch between live between manual joystick driving and autonomous object tracking — including mecanum crab-walk following — while streaming video and per-wheel rev/s telemetry to the web page, and runs untethered from its battery. Every communication link is checksummed and a 200 ms FPGA watchdog stops the motors if commands stop arriving, so the system comes to a halt.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/robot.png" class="img-fluid figure-img"></p>
+<figcaption>Figure 1: IoT AI Vision Robot affectionately called Transcend</figcaption>
+</figure>
+</div>
+</section>
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p>The robot has two modes, switchable live from the web interface:</p>
+<ul>
+<li><strong>Manual Drive</strong> — a digital joystick (or WASD/arrow keys) commands the body velocity directly: forward, strafe, and rotation.</li>
+<li><strong>Object Tracking</strong> — the robot follows the HuskyLens target on its own, rotating to keep the bounding box centred and driving forward or back to hold its distance. Because the wheels are mecanum, it can also crab-walk sideways to follow lateral motion.</li>
+</ul>
+<p>The web page shows live telemetry throughout for example the current mode, whether the target is seen and where, the commanded velocities, motor enable state, and the measured speed of each wheel in revolutions per second calculated in hardware from the FPGA.</p>
+</section>
+<section id="system-overview" class="level2">
+<h2 class="anchored" data-anchor-id="system-overview">System Overview</h2>
+<p>There are three main processors in our system, the ESP32-CAM, the STM32 MCU, and the UPduino v3.1 FPGA. The ESP32-CAM is the operates the Wi-Fi, web server, camera, the STM32 is controller orchestrating instructions as the brain by processing the vision data, control decisions, mode logic, and the FPGA is the muscle providing deterministic motor PWM and encoder counting in hardware.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/systemblockdiagram.png" class="img-fluid figure-img"></p>
+<figcaption>Figure 2: System Block diagram</figcaption>
+</figure>
+</div>
+<p>The robot is built from three processors. The ESP32-CAM is the face: it hosts the Wi-Fi access point and web server, streaming live video and taking joystick commands from a browser. The STM32 is the brain: at 20 Hz it polls the HuskyLens AI camera over I2C for the target’s bounding box, runs the tracking controller or manual drive logic, and sends velocity commands to the FPGA. The iCE40 FPGA is the muscle: it mixes the velocity into four mecanum wheel commands, generates 24 kHz motor PWM through the L298N drivers, and measures all four wheel speeds from the motor encoders in hardware, reporting them back as telemetry that ends up on the web page.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/schematic.png" class="img-fluid figure-img"></p>
+<figcaption>Figure 3: Schematic</figcaption>
+</figure>
+</div>
+<p>We connect wires with</p>
+</section>
+<section id="hardware" class="level2">
+<h2 class="anchored" data-anchor-id="hardware">Hardware</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>HuskyLens K210</td>
+<td>On-device neural-network object detection; outputs bounding boxes over I2C</td>
+</tr>
+<tr class="even">
+<td>ESP32-CAM + OV2640</td>
+<td>Wi-Fi access point, web server, live MJPEG video stream</td>
+</tr>
+<tr class="odd">
+<td>STM32L432KC (Nucleo-32)</td>
+<td>Control brain: HuskyLens polling, tracking controller, mode logic</td>
+</tr>
+<tr class="even">
+<td>UPduino v3.1 (iCE40 UP5K)</td>
+<td>Mecanum mixing, 24 kHz PWM, encoder decoding and speed measurement</td>
+</tr>
+<tr class="odd">
+<td>2x L298N</td>
+<td>Dual H-bridge motor drivers (ENA/ENB jumpers fitted, PWM on the direction inputs)</td>
+</tr>
+<tr class="even">
+<td>4x 25GA-370</td>
+<td>Geared DC motors (1:10) with magnetic quadrature encoders, mecanum wheels</td>
+</tr>
+<tr class="odd">
+<td>LiPo battery + regulators</td>
+<td>Untethered power: battery to motors, regulated 5 V / 3.3 V logic rails</td>
+</tr>
+</tbody>
+</table>
+<p>The four wheels are named by position: <strong>alpha</strong> front-left, <strong>beta</strong> front-right, <strong>gamma</strong> rear-left, <strong>delta</strong> rear-right.</p>
+</section>
+<section id="new-hardware" class="level2">
+<h2 class="anchored" data-anchor-id="new-hardware">New Hardware</h2>
+<p>Three pieces of hardware were new to us in this project. Notes for future students who want to reuse them:</p>
+<section id="huskylens-k210-ai-camera" class="level3">
+<h3 class="anchored" data-anchor-id="huskylens-k210-ai-camera">HuskyLens K210 AI camera</h3>
+<p>The HuskyLens runs its neural-network detection on-device and exposes the results over I2C. We poll it over I2C from the STM32 by requesting the learned blocks, read back each bounding box (x centre, y centre, width, height, ID), and pick the largest. When setting up the object detection you have to the target on the device first by pressing the button.</p>
+</section>
+<section id="esp32-cam-ov2640" class="level3">
+<h3 class="anchored" data-anchor-id="esp32-cam-ov2640">ESP32-CAM (OV2640)</h3>
+<p>The ESP32-CAM is acts as the the Wi-Fi access point and the web server. It serves the control page over HTTP and the MJPEG camera stream on a second port (81), which keeps video latency from blocking control requests. It talks to the STM32 over UART2 (GPIO14 TX / GPIO13 RX, 115200 baud) using checksummed text lines.</p>
+</section>
+<section id="ga-370-geared-motors-with-quadrature-encoders" class="level3">
+<h3 class="anchored" data-anchor-id="ga-370-geared-motors-with-quadrature-encoders">25GA-370 geared motors with quadrature encoders</h3>
+<p>Each motor has a magnetic encoder producing two square waves 90 degrees apart. The encoders need their own 5 V supply and a common ground with the FPGA — unpowered encoders produce perfectly clean zeros, as we discovered — and the 5 V output must be level-shifted to the FPGA’s 3.3 V logic. We decode one channel per motor in the FPGA (see <a href="#encoder-decoding-and-wheel-speed">Encoder decoding</a>); wiring both channels would add direction sensing and 4x resolution.</p>
+</section>
+</section>
+<section id="mcu-stm32l432kc" class="level2">
+<h2 class="anchored" data-anchor-id="mcu-stm32l432kc">MCU: STM32L432KC</h2>
+<p>The STM32 runs a 20 Hz control loop (<code>mcu/src/main.c</code>, with custom libraries in <code>mcu/lib/</code>):</p>
+<ol type="1">
+<li><strong>Service the web link</strong> — parse the latest <code>$C</code> command from the ESP32 (mode plus joystick vx/vy/wz), with a 300 ms timeout that zeroes the joystick and reverts to the start mode if the page disconnects.</li>
+<li><strong>Poll the HuskyLens</strong> over I2C (address 0x32) for the largest bounding box. Transactions use timeouts and the driver retries connection every 2 seconds, so a HuskyLens glitch degrades gracefully instead of hanging the robot. Tracking works with the ESP32 disconnected entirely.</li>
+<li><strong>Decide the drive command.</strong> In Manual mode the joystick maps directly to body velocity. In Object Tracking mode a PD controller turns horizontal box error into rotation (wz) and box width relative to a target width into forward/back motion (vx), with deadbands, smoothing, and a lost-target hold to avoid jitter.</li>
+<li><strong>Send the command to the FPGA</strong> as a 14-byte SPI packet (below), and read back the wheel-speed telemetry shifted in on MISO during the same transfer.</li>
+<li><strong>Report status</strong> to the ESP32 at 5 Hz for the web page.</li>
+</ol>
+<p>Our proposal planned to use DMA for the HuskyLens I2C transfers. In the final design we poll instead: each transfer is only about 16 bytes at 20 Hz, so the CPU cost is negligible against the 50 ms control period, and the polled driver with timeouts proved more reliable than the added DMA complexity.</p>
+<section id="uart-protocol-esp32---stm32" class="level3">
+<h3 class="anchored" data-anchor-id="uart-protocol-esp32---stm32">UART protocol (ESP32 &lt;-&gt; STM32)</h3>
+<p>NMEA-style lines, <code>$&lt;fields&gt;*HH</code> where <code>HH</code> is the XOR of all characters between <code>$</code> and <code>*</code>:</p>
+<pre><code>$C,&lt;M|T&gt;,&lt;vx&gt;,&lt;vy&gt;,&lt;wz&gt;*HH                                  ESP32 -&gt; STM32, 20 Hz
+$S,&lt;M|T&gt;,&lt;found&gt;,&lt;x&gt;,&lt;y&gt;,&lt;w&gt;,&lt;h&gt;,&lt;vx&gt;,&lt;vy&gt;,&lt;wz&gt;,&lt;enabled&gt;,&lt;husky&gt;,&lt;ra&gt;,&lt;rb&gt;,&lt;rg&gt;,&lt;rd&gt;*HH
+                                                             STM32 -&gt; ESP32, 5 Hz</code></pre>
+<p><code>ra</code>–<code>rd</code> are the four wheel speeds in centi-rev/s (rev/s x 100), so no floating-point formatting is needed on the STM32.</p>
+</section>
+</section>
+<section id="fpga-ice40-up5k" class="level2">
+<h2 class="anchored" data-anchor-id="fpga-ice40-up5k">FPGA: iCE40 UP5K</h2>
+<p>The FPGA design (<code>fpga/robot_top.sv</code>) is fully synchronous to a 24 MHz clock from the internal oscillator, and the top level contains only instantiated modules — all state lives in submodules:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Module</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>spi_rx</code></td>
+<td>Synchronises sck/sdi/cs, shifts in 112-bit command packets</td>
+</tr>
+<tr class="even">
+<td><code>packet_decoder</code></td>
+<td>Header/checksum verification, latches the latest good command</td>
+</tr>
+<tr class="odd">
+<td><code>watchdog</code></td>
+<td>Stops the robot if good packets stop for 200 ms (built from the reused <code>counter</code>)</td>
+</tr>
+<tr class="even">
+<td><code>drive_gate</code></td>
+<td>Passes the command only while enabled and the link is alive</td>
+</tr>
+<tr class="odd">
+<td><code>mecanum_drive</code> + <code>mecanum_mixer</code></td>
+<td>Body velocity to four wheel speeds, clamped to +/-100</td>
+</tr>
+<tr class="even">
+<td><code>wheel_driver</code> x4</td>
+<td>Signed speed to L298N direction code ANDed with 24 kHz PWM</td>
+</tr>
+<tr class="odd">
+<td><code>wheel_speed_monitor</code></td>
+<td>Four encoder decoders plus the shared 100 ms counting window</td>
+</tr>
+<tr class="even">
+<td><code>telemetry_tx</code></td>
+<td>Shifts the wheel-speed frame back to the STM32 on MISO</td>
+</tr>
+</tbody>
+</table>
+<section id="mecanum-mixing" class="level3">
+<h3 class="anchored" data-anchor-id="mecanum-mixing">Mecanum mixing</h3>
+<p>For body velocity (vx forward, vy strafe right, wz clockwise), the wheel speeds are:</p>
+<p><span class="math display">\[
+\alpha = v_x + v_y + v_z, \quad
+\beta = v_x - v_y - v_z, \quad
+\gamma = v_x - v_y + v_z, \quad
+\delta = v_x + v_y - v_z
+\]</span></p>
+<p>each clamped to +/-100 and mapped to PWM duty with a minimum-duty offset to overcome motor deadband. Wheel speeds are open-loop; the encoder feedback is measured and displayed as telemetry, and closing per-wheel PID loops around it is the natural next step.</p>
+</section>
+<section id="spi-command-packet-stm32---fpga" class="level3">
+<h3 class="anchored" data-anchor-id="spi-command-packet-stm32---fpga">SPI command packet (STM32 -&gt; FPGA)</h3>
+<p>14 bytes, MSB first, mode 0, chip enable active high, 625 kHz:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Byte</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td><code>0xA5</code> header</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td><code>{found, enable, id[5:0]}</code></td>
+</tr>
+<tr class="odd">
+<td>2–9</td>
+<td>xCenter, yCenter, width, height (16 bits each, high byte first)</td>
+</tr>
+<tr class="even">
+<td>10–12</td>
+<td>vx, vy, wz (signed, -100..100)</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Checksum: low byte of the sum of bytes 0–12</td>
+</tr>
+</tbody>
+</table>
+<p>Packets with a wrong header, length, or checksum are ignored.</p>
+</section>
+<section id="encoder-decoding-and-wheel-speed" class="level3">
+<h3 class="anchored" data-anchor-id="encoder-decoding-and-wheel-speed">Encoder decoding and wheel speed</h3>
+<p>Each 25GA-370 encoder produces two square waves (channels A and B) 90 degrees apart, 12 pulses per motor-shaft revolution, i.e.&nbsp;120 pulses per wheel revolution through the 1:10 gearbox. We wire one channel (B) per motor to save FPGA pins (alpha P4, beta P48, gamma P47, delta P2). In hardware, each asynchronous encoder pin passes through a two-flip-flop synchroniser, then an XOR gate compares the synchronised value with its previous value:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode systemverilog code-with-copy"><code class="sourceCode systemverilog"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">assign</span> tick = sync ^ <span class="ot">prev</span>;   <span class="co">// 1-cycle pulse on every edge, rising and falling</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Counting both edges doubles the resolution to 240 ticks per wheel revolution. A shared gate window of 2,400,000 cycles (100 ms at 24 MHz) counts ticks for all four wheels simultaneously, so</p>
+<p><span class="math display">\[
+\text{rev/s} = \frac{\text{tick count}}{240 \times 0.1\ \text{s}} = \frac{\text{tick count}}{24}
+\]</span></p>
+<p>with a resolution of about 0.042 rev/s. Timing is comfortable: even at the motor’s 600 rpm maximum the encoder ticks only 2,400 times per second, while the FPGA samples every 41.7 ns — four orders of magnitude of margin, so no edge can be missed. Single-channel decoding measures magnitude only; direction would need both quadrature channels, at the cost of four more pins.</p>
+</section>
+<section id="telemetry-frame-fpga---stm32" class="level3">
+<h3 class="anchored" data-anchor-id="telemetry-frame-fpga---stm32">Telemetry frame (FPGA -&gt; STM32)</h3>
+<p>SPI is full duplex, so during each 14-byte command the FPGA shifts a 14-byte telemetry frame back on MISO (pin P12 to STM32 PB4, dev board SW7 switch 7 on): <code>0x5A</code> header, a sample sequence number, the four 16-bit tick counts, a status byte, two reserved bytes, and a checksum. The frame is loaded when chip enable rises and shifted on SCK falling edges, since the master samples on rising edges.</p>
+<p>Our proposal planned to use the Lattice SPI hard IP block for this telemetry. We implemented that design first (see <code>motorcontroller.sv</code> and <code>spi_controller_fsm.sv</code>), generating the SPI/I2C IP in Radiant and writing the system-bus wrapper and FSM around it — and discovered that the SB_SPI hard block is only instantiable in iCEcube2, not Radiant, and its fixed pads conflict with the E155 dev board wiring and our active-high chip enable. The final robot therefore uses a soft shift register on the existing full-duplex link, which delivers the same real-time encoder data to the web page with no extra wiring.</p>
+</section>
+</section>
+<section id="esp32-cam-web-server" class="level2">
+<h2 class="anchored" data-anchor-id="esp32-cam-web-server">ESP32-CAM Web Server</h2>
+<p>The ESP32-CAM (<code>esp32cam/robot_web/</code>) hosts its own Wi-Fi access point (“E155-Robot”) and serves the control page at <code>192.168.4.1</code>, with the MJPEG camera stream on port 81. The page provides:</p>
+<ul>
+<li>a digital joystick with keyboard control (WASD / arrow keys) and a strafe-mode toggle,</li>
+<li>Manual Drive / Object Tracking mode buttons, highlighting the mode the STM32 reports it is actually in,</li>
+<li>a speed limit slider, and</li>
+<li>a live status table: STM32 mode, HuskyLens connection, target position, commanded vx/vy/wz, motor enable, and per-wheel rev/s.</li>
+</ul>
+<p>Commands are sent every 100 ms and the joystick zeroes itself if the page goes silent, so closing the browser tab stops the robot.</p>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<ul>
+<li><strong>Mode transitions</strong> — Manual and Object Tracking switch live from the web page. Works reliably.</li>
+<li><strong>Autonomous tracking</strong> — the robot keeps a learned target centred while moving, sustaining tracking well beyond the proposed 5 seconds, however this is a little unreliable and slightly fuzzy depending on how many people there are in the room.</li>
+<li><strong>Web server</strong> — live OV2640 stream, responsive controls, and telemetry, all from the ESP32-CAM’s own access point.</li>
+<li><strong>HuskyLens I2C</strong> — polled at 20 Hz.</li>
+<li><strong>Encoder decoding</strong> — all four wheels decoded in parallel in hardware, with live rev/s per wheel on the web page.</li>
+<li><strong>Wheel synchronisation</strong> — hardware mecanum mixing drives all four wheels in parallel.</li>
+<li><strong>Encoder telemetry to the web page</strong> — delivered in real time over the SPI link, via soft block.</li>
+<li><strong>Untethered operation</strong> — the robot runs from its battery unethered.</li>
+</ul>
+<p>The codebase is about 5,100 lines in total: roughly 2,500 lines of C for the MCU, 1,600 lines of SystemVerilog for the FPGA, 770 lines for the ESP32-CAM, plus a SystemVerilog testbench that replays real MCU-generated packets against the FPGA design.</p>
+<section id="quantitative-results" class="level3">
+<h3 class="anchored" data-anchor-id="quantitative-results">Quantitative results</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Measurement</th>
+<th>Proposal target</th>
+<th>Achieved</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>HuskyLens readout rate</td>
+<td>&gt;= 10 Hz</td>
+<td>20 Hz (every control cycle)</td>
+</tr>
+<tr class="even">
+<td>Control loop rate</td>
+<td>—</td>
+<td>20 Hz</td>
+</tr>
+<tr class="odd">
+<td>Web command rate / status rate</td>
+<td>responsive</td>
+<td>10 Hz commands, 5 Hz status + per-response update</td>
+</tr>
+<tr class="even">
+<td>Tracking hold</td>
+<td>&gt;= 5 s centred while moving</td>
+<td>Inconsistent tracking</td>
+</tr>
+<tr class="odd">
+<td>Encoder resolution</td>
+<td>individual RPMs</td>
+<td>240 ticks/rev, 0.042 rev/s resolution, 100 ms window</td>
+</tr>
+<tr class="even">
+<td>Encoder max tick rate vs sampling</td>
+<td>no missed counts</td>
+<td>2,400 ticks/s max vs 24 MHz sampling (~10,000x margin)</td>
+</tr>
+<tr class="odd">
+<td>Motor PWM</td>
+<td>—</td>
+<td>24 kHz, 1000-step duty</td>
+</tr>
+<tr class="even">
+<td>Watchdog stop time</td>
+<td>—</td>
+<td>Motors stop 200 ms after last good packet</td>
+</tr>
+<tr class="odd">
+<td>SPI command link</td>
+<td>—</td>
+<td>14 bytes at 625 kHz, 20 Hz, checksummed</td>
+</tr>
+<tr class="even">
+<td>Codebase</td>
+<td>—</td>
+<td>~5,100 lines (2,500 C, 1,600 SystemVerilog, 770 ESP32, 220 testbench)</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="bill-of-materials" class="level2">
+<h2 class="anchored" data-anchor-id="bill-of-materials">Bill of Materials</h2>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/bom.png" class="img-fluid figure-img"></p>
+<figcaption>Figure IDK: Bill of Materials</figcaption>
+</figure>
+</div>
+</section>
+<section id="photos" class="level2">
+<h2 class="anchored" data-anchor-id="photos">Photos</h2>
+<!-- TODO: replace with photos of the finished robot, wiring, and web page.
+     Save images under images/ and reference them like:
+     ![The finished robot](images/robot.jpg) -->
+<p><em>Photos of the finished design to be added.</em></p>
+</section>
+<section id="video" class="level2">
+<h2 class="anchored" data-anchor-id="video">Video</h2>
+<!-- TODO: link the demonstration video from the course Google Drive folder,
+     titled JimenezPineda_Tu_<VideoName>. -->
+<p><em>Demonstration video to be added.</em></p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><a href="datasheets/25GA370_Motor.pdf">25GA-370 Motor and Encoder Datasheet</a></li>
+<li><a href="datasheets/ESP32-CAM_1.pdf">ESP32-CAM Datasheet</a></li>
+<li><a href="datasheets/ESP32-CAM_datasheet_2.pdf">ESP32-CAM Datasheet 2</a></li>
+<li><a href="datasheets/L298N_Motor_Driver.pdf">L298N Motor Driver Datasheet</a></li>
+<li><a href="datasheets/LM2596_Buck_Converter.pdf">LM2596 Buck Converter Datasheet</a></li>
+<li>E155 course resources: <a href="https://hmc-e155.github.io/resources/" class="uri">https://hmc-e155.github.io/resources/</a></li>
+<li>iCE40 UltraPlus family data sheet, Lattice Semiconductor</li>
+<li>STM32L432KC datasheet and reference manual, STMicroelectronics</li>
+</ul>
+</section>
+<section id="acknowledgements" class="level2">
+<h2 class="anchored" data-anchor-id="acknowledgements">Acknowledgements</h2>
+<p>Thank you to Prof.&nbsp;Josh Brake and the E155 teaching team for the course, the development board, and the lab support, and to the stockroom for parts. <!-- TODO: add anyone else who helped. --></p>
+</section>
+<section id="team-bios" class="level2">
+<h2 class="anchored" data-anchor-id="team-bios">Team Bios</h2>
+<p><strong>Ivan Jimenez Pineda</strong> — Harvey Mudd College, Engineering. <!-- TODO: 2-3 sentences: background, role on the project (STM32 firmware,
+     HuskyLens I2C, tracking controller, web protocol), interests. --></p>
+<p><strong>Ken Tu</strong> — Harvey Mudd College, B.S. Engineering (Chinese minor), graduating May 2027. Ken led the FPGA design: the mecanum drive pipeline, quadrature encoder decoding and wheel-speed telemetry, the SPI link, and the system integration and power debugging that got the robot running untethered. He is interested in robotics engineering — AI meeting the physical world.</p>
+</section>
+<section id="links" class="level2">
+<h2 class="anchored" data-anchor-id="links">Links</h2>
+<ul>
+<li><a href="https://github.com/KenDTu/E155-Final-Project-">GitHub repository</a></li>
+<li><a href="https://www.linkedin.com/in/ivan-jimenez-pineda/">Ivan’s LinkedIn</a></li>
+<li><a href="https://www.linkedin.com/in/kendtu/">Ken’s LinkedIn</a></li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/KenDTu\.github\.io\/E155-Final-Project-\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

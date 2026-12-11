@@ -7,46 +7,25 @@
     "text": "Week 1 Reflections - Ken\n\n\nSetting up what kinds of tasks need to be completed\n\n\n\n\n\nNov 14, 2026\n\n\nKen Tu\n\n\n\n\n\n\n\n\n\n\n\n\nHello Quarto\n\n\nWelcome to my Quarto portfolio\n\n\n\n\n\nAug 23, 2024\n\n\nJosh Brake\n\n\n\n\n\nNo matching items"
   },
   {
-    "objectID": "final_project/writeup.html",
-    "href": "final_project/writeup.html",
-    "title": "Final Project Write Up",
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "E155 Final Project",
     "section": "",
-    "text": "In this lab, the E155 Microprocessor PCB was"
+    "text": "Hey, we’re Ken and Ivan, and this is our E155 Microprocessors Final Project: a mecanum-wheeled robot that tracks objects autonomously with a HuskyLens AI camera, streams live video from an ESP32-CAM web server, and measures every wheel’s speed in an FPGA.\nCheck out our Final Project writeup, or browse the source code on GitHub."
   },
   {
-    "objectID": "final_project/writeup.html#introduction",
-    "href": "final_project/writeup.html#introduction",
-    "title": "Final Project Write Up",
-    "section": "",
-    "text": "In this lab, the E155 Microprocessor PCB was"
+    "objectID": "index.html#meet-the-team",
+    "href": "index.html#meet-the-team",
+    "title": "E155 Final Project",
+    "section": "Meet the Team",
+    "text": "Meet the Team\n\n\n\n\n\nIvan Jimenez Pineda\n\n\n\nIvan Jimenez Pineda\n\nIvan led the STM32 firmware: HuskyLens I2C communication, the object tracking controller, and the checksummed protocol between the ESP32-CAM, the microcontroller, and the FPGA.\nIvan’s LinkedIn\n\n\n\n\n\n\ngitting boba @ tpumps\n\n\n\nKen Tu\nKen is a senior at Harvey Mudd College studying Engineering with a concentration in Chinese, graduating in May 2027. He led the FPGA design — mecanum drive, quadrature encoder decoding and wheel-speed telemetry. He is interested in robotics engineering: AI meeting the physical world.\nKen’s LinkedIn"
   },
   {
-    "objectID": "final_project/writeup.html#design-and-testing-methodology",
-    "href": "final_project/writeup.html#design-and-testing-methodology",
-    "title": "Final Project Write Up",
-    "section": "Design and Testing Methodology",
-    "text": "Design and Testing Methodology\nThe on-board high-speed oscillator (HSOSC) from"
-  },
-  {
-    "objectID": "final_project/writeup.html#technical-documentation",
-    "href": "final_project/writeup.html#technical-documentation",
-    "title": "Final Project Write Up",
-    "section": "Technical Documentation",
-    "text": "Technical Documentation\nThe source code for the project can be found in the associated Github repository."
-  },
-  {
-    "objectID": "final_project/writeup.html#schematic",
-    "href": "final_project/writeup.html#schematic",
-    "title": "Final Project Write Up",
-    "section": "Schematic",
-    "text": "Schematic"
-  },
-  {
-    "objectID": "final_project/writeup.html#results-and-discussion",
-    "href": "final_project/writeup.html#results-and-discussion",
-    "title": "Final Project Write Up",
-    "section": "Results and Discussion",
-    "text": "Results and Discussion\nThe design most of the intended design .\n\nTestbench Simulation\nThe design met the specifications for the seven segment, the counter, and the on-board LED logic."
+    "objectID": "index.html#the-robot",
+    "href": "index.html#the-robot",
+    "title": "E155 Final Project",
+    "section": "The Robot",
+    "text": "The Robot\n\n\nManual Drive — joystick control from the web page, with live video\nObject Tracking — autonomous following, including mecanum crab-walk\nLive telemetry — per-wheel rev/s measured in the FPGA, shown on the control page\n\nRead the full writeup · GitHub repository"
   },
   {
     "objectID": "posts/wk1reflections.html",
@@ -70,10 +49,122 @@
     "text": "Reflections on Final Project\nhere are some reflections"
   },
   {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "E155 Final Project",
+    "objectID": "writeup.html",
+    "href": "writeup.html",
+    "title": "IoT AI Computer Vision Robot",
     "section": "",
-    "text": "Hey we’re Ken and Ivan and this is our E155 Microprocessors Final Project.\nCheck out our Final Project\nLink to Github"
+    "text": "We built an IoT AI vision robot which serves two functions. The first is to be manually controlled by a digital joystick on a web server. The second is an autonomous mode where the robot will track a user and follow their movement. A HuskyLens K210 camera detects and tracks a learned target, an ESP32-CAM hosts a private web server with live video and driving controls, an STM32L432KC microcontroller makes the control decisions at 20 Hz, and an iCE40 UP5K FPGA performs the mecanum wheel mixing, generates 24 kHz adjustable motor PWM, and measures all four wheel speeds from quadrature encoders in hardware. The robot can switch between live between manual joystick driving and autonomous object tracking — including mecanum crab-walk following — while streaming video and per-wheel rev/s telemetry to the web page, and runs untethered from its battery. Every communication link is checksummed and a 200 ms FPGA watchdog stops the motors if commands stop arriving, so the system comes to a halt.\n\n\n\nFigure 1: IoT AI Vision Robot affectionately called Transcend"
+  },
+  {
+    "objectID": "writeup.html#abstract",
+    "href": "writeup.html#abstract",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "",
+    "text": "We built an IoT AI vision robot which serves two functions. The first is to be manually controlled by a digital joystick on a web server. The second is an autonomous mode where the robot will track a user and follow their movement. A HuskyLens K210 camera detects and tracks a learned target, an ESP32-CAM hosts a private web server with live video and driving controls, an STM32L432KC microcontroller makes the control decisions at 20 Hz, and an iCE40 UP5K FPGA performs the mecanum wheel mixing, generates 24 kHz adjustable motor PWM, and measures all four wheel speeds from quadrature encoders in hardware. The robot can switch between live between manual joystick driving and autonomous object tracking — including mecanum crab-walk following — while streaming video and per-wheel rev/s telemetry to the web page, and runs untethered from its battery. Every communication link is checksummed and a 200 ms FPGA watchdog stops the motors if commands stop arriving, so the system comes to a halt.\n\n\n\nFigure 1: IoT AI Vision Robot affectionately called Transcend"
+  },
+  {
+    "objectID": "writeup.html#introduction",
+    "href": "writeup.html#introduction",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Introduction",
+    "text": "Introduction\nThe robot has two modes, switchable live from the web interface:\n\nManual Drive — a digital joystick (or WASD/arrow keys) commands the body velocity directly: forward, strafe, and rotation.\nObject Tracking — the robot follows the HuskyLens target on its own, rotating to keep the bounding box centred and driving forward or back to hold its distance. Because the wheels are mecanum, it can also crab-walk sideways to follow lateral motion.\n\nThe web page shows live telemetry throughout for example the current mode, whether the target is seen and where, the commanded velocities, motor enable state, and the measured speed of each wheel in revolutions per second calculated in hardware from the FPGA."
+  },
+  {
+    "objectID": "writeup.html#system-overview",
+    "href": "writeup.html#system-overview",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "System Overview",
+    "text": "System Overview\nThere are three main processors in our system, the ESP32-CAM, the STM32 MCU, and the UPduino v3.1 FPGA. The ESP32-CAM is the operates the Wi-Fi, web server, camera, the STM32 is controller orchestrating instructions as the brain by processing the vision data, control decisions, mode logic, and the FPGA is the muscle providing deterministic motor PWM and encoder counting in hardware.\n\n\n\nFigure 2: System Block diagram\n\n\nThe robot is built from three processors. The ESP32-CAM is the face: it hosts the Wi-Fi access point and web server, streaming live video and taking joystick commands from a browser. The STM32 is the brain: at 20 Hz it polls the HuskyLens AI camera over I2C for the target’s bounding box, runs the tracking controller or manual drive logic, and sends velocity commands to the FPGA. The iCE40 FPGA is the muscle: it mixes the velocity into four mecanum wheel commands, generates 24 kHz motor PWM through the L298N drivers, and measures all four wheel speeds from the motor encoders in hardware, reporting them back as telemetry that ends up on the web page.\n\n\n\nFigure 3: Schematic\n\n\nWe connect wires with"
+  },
+  {
+    "objectID": "writeup.html#hardware",
+    "href": "writeup.html#hardware",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Hardware",
+    "text": "Hardware\n\n\n\n\n\n\n\nComponent\nRole\n\n\n\n\nHuskyLens K210\nOn-device neural-network object detection; outputs bounding boxes over I2C\n\n\nESP32-CAM + OV2640\nWi-Fi access point, web server, live MJPEG video stream\n\n\nSTM32L432KC (Nucleo-32)\nControl brain: HuskyLens polling, tracking controller, mode logic\n\n\nUPduino v3.1 (iCE40 UP5K)\nMecanum mixing, 24 kHz PWM, encoder decoding and speed measurement\n\n\n2x L298N\nDual H-bridge motor drivers (ENA/ENB jumpers fitted, PWM on the direction inputs)\n\n\n4x 25GA-370\nGeared DC motors (1:10) with magnetic quadrature encoders, mecanum wheels\n\n\nLiPo battery + regulators\nUntethered power: battery to motors, regulated 5 V / 3.3 V logic rails\n\n\n\nThe four wheels are named by position: alpha front-left, beta front-right, gamma rear-left, delta rear-right."
+  },
+  {
+    "objectID": "writeup.html#new-hardware",
+    "href": "writeup.html#new-hardware",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "New Hardware",
+    "text": "New Hardware\nThree pieces of hardware were new to us in this project. Notes for future students who want to reuse them:\n\nHuskyLens K210 AI camera\nThe HuskyLens runs its neural-network detection on-device and exposes the results over I2C. We poll it over I2C from the STM32 by requesting the learned blocks, read back each bounding box (x centre, y centre, width, height, ID), and pick the largest. When setting up the object detection you have to the target on the device first by pressing the button.\n\n\nESP32-CAM (OV2640)\nThe ESP32-CAM is acts as the the Wi-Fi access point and the web server. It serves the control page over HTTP and the MJPEG camera stream on a second port (81), which keeps video latency from blocking control requests. It talks to the STM32 over UART2 (GPIO14 TX / GPIO13 RX, 115200 baud) using checksummed text lines.\n\n\n25GA-370 geared motors with quadrature encoders\nEach motor has a magnetic encoder producing two square waves 90 degrees apart. The encoders need their own 5 V supply and a common ground with the FPGA — unpowered encoders produce perfectly clean zeros, as we discovered — and the 5 V output must be level-shifted to the FPGA’s 3.3 V logic. We decode one channel per motor in the FPGA (see Encoder decoding); wiring both channels would add direction sensing and 4x resolution."
+  },
+  {
+    "objectID": "writeup.html#mcu-stm32l432kc",
+    "href": "writeup.html#mcu-stm32l432kc",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "MCU: STM32L432KC",
+    "text": "MCU: STM32L432KC\nThe STM32 runs a 20 Hz control loop (mcu/src/main.c, with custom libraries in mcu/lib/):\n\nService the web link — parse the latest $C command from the ESP32 (mode plus joystick vx/vy/wz), with a 300 ms timeout that zeroes the joystick and reverts to the start mode if the page disconnects.\nPoll the HuskyLens over I2C (address 0x32) for the largest bounding box. Transactions use timeouts and the driver retries connection every 2 seconds, so a HuskyLens glitch degrades gracefully instead of hanging the robot. Tracking works with the ESP32 disconnected entirely.\nDecide the drive command. In Manual mode the joystick maps directly to body velocity. In Object Tracking mode a PD controller turns horizontal box error into rotation (wz) and box width relative to a target width into forward/back motion (vx), with deadbands, smoothing, and a lost-target hold to avoid jitter.\nSend the command to the FPGA as a 14-byte SPI packet (below), and read back the wheel-speed telemetry shifted in on MISO during the same transfer.\nReport status to the ESP32 at 5 Hz for the web page.\n\nOur proposal planned to use DMA for the HuskyLens I2C transfers. In the final design we poll instead: each transfer is only about 16 bytes at 20 Hz, so the CPU cost is negligible against the 50 ms control period, and the polled driver with timeouts proved more reliable than the added DMA complexity.\n\nUART protocol (ESP32 &lt;-&gt; STM32)\nNMEA-style lines, $&lt;fields&gt;*HH where HH is the XOR of all characters between $ and *:\n$C,&lt;M|T&gt;,&lt;vx&gt;,&lt;vy&gt;,&lt;wz&gt;*HH                                  ESP32 -&gt; STM32, 20 Hz\n$S,&lt;M|T&gt;,&lt;found&gt;,&lt;x&gt;,&lt;y&gt;,&lt;w&gt;,&lt;h&gt;,&lt;vx&gt;,&lt;vy&gt;,&lt;wz&gt;,&lt;enabled&gt;,&lt;husky&gt;,&lt;ra&gt;,&lt;rb&gt;,&lt;rg&gt;,&lt;rd&gt;*HH\n                                                             STM32 -&gt; ESP32, 5 Hz\nra–rd are the four wheel speeds in centi-rev/s (rev/s x 100), so no floating-point formatting is needed on the STM32."
+  },
+  {
+    "objectID": "writeup.html#fpga-ice40-up5k",
+    "href": "writeup.html#fpga-ice40-up5k",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "FPGA: iCE40 UP5K",
+    "text": "FPGA: iCE40 UP5K\nThe FPGA design (fpga/robot_top.sv) is fully synchronous to a 24 MHz clock from the internal oscillator, and the top level contains only instantiated modules — all state lives in submodules:\n\n\n\n\n\n\n\nModule\nJob\n\n\n\n\nspi_rx\nSynchronises sck/sdi/cs, shifts in 112-bit command packets\n\n\npacket_decoder\nHeader/checksum verification, latches the latest good command\n\n\nwatchdog\nStops the robot if good packets stop for 200 ms (built from the reused counter)\n\n\ndrive_gate\nPasses the command only while enabled and the link is alive\n\n\nmecanum_drive + mecanum_mixer\nBody velocity to four wheel speeds, clamped to +/-100\n\n\nwheel_driver x4\nSigned speed to L298N direction code ANDed with 24 kHz PWM\n\n\nwheel_speed_monitor\nFour encoder decoders plus the shared 100 ms counting window\n\n\ntelemetry_tx\nShifts the wheel-speed frame back to the STM32 on MISO\n\n\n\n\nMecanum mixing\nFor body velocity (vx forward, vy strafe right, wz clockwise), the wheel speeds are:\n\\[\n\\alpha = v_x + v_y + v_z, \\quad\n\\beta = v_x - v_y - v_z, \\quad\n\\gamma = v_x - v_y + v_z, \\quad\n\\delta = v_x + v_y - v_z\n\\]\neach clamped to +/-100 and mapped to PWM duty with a minimum-duty offset to overcome motor deadband. Wheel speeds are open-loop; the encoder feedback is measured and displayed as telemetry, and closing per-wheel PID loops around it is the natural next step.\n\n\nSPI command packet (STM32 -&gt; FPGA)\n14 bytes, MSB first, mode 0, chip enable active high, 625 kHz:\n\n\n\n\n\n\n\nByte\nContents\n\n\n\n\n0\n0xA5 header\n\n\n1\n{found, enable, id[5:0]}\n\n\n2–9\nxCenter, yCenter, width, height (16 bits each, high byte first)\n\n\n10–12\nvx, vy, wz (signed, -100..100)\n\n\n13\nChecksum: low byte of the sum of bytes 0–12\n\n\n\nPackets with a wrong header, length, or checksum are ignored.\n\n\nEncoder decoding and wheel speed\nEach 25GA-370 encoder produces two square waves (channels A and B) 90 degrees apart, 12 pulses per motor-shaft revolution, i.e. 120 pulses per wheel revolution through the 1:10 gearbox. We wire one channel (B) per motor to save FPGA pins (alpha P4, beta P48, gamma P47, delta P2). In hardware, each asynchronous encoder pin passes through a two-flip-flop synchroniser, then an XOR gate compares the synchronised value with its previous value:\nassign tick = sync ^ prev;   // 1-cycle pulse on every edge, rising and falling\nCounting both edges doubles the resolution to 240 ticks per wheel revolution. A shared gate window of 2,400,000 cycles (100 ms at 24 MHz) counts ticks for all four wheels simultaneously, so\n\\[\n\\text{rev/s} = \\frac{\\text{tick count}}{240 \\times 0.1\\ \\text{s}} = \\frac{\\text{tick count}}{24}\n\\]\nwith a resolution of about 0.042 rev/s. Timing is comfortable: even at the motor’s 600 rpm maximum the encoder ticks only 2,400 times per second, while the FPGA samples every 41.7 ns — four orders of magnitude of margin, so no edge can be missed. Single-channel decoding measures magnitude only; direction would need both quadrature channels, at the cost of four more pins.\n\n\nTelemetry frame (FPGA -&gt; STM32)\nSPI is full duplex, so during each 14-byte command the FPGA shifts a 14-byte telemetry frame back on MISO (pin P12 to STM32 PB4, dev board SW7 switch 7 on): 0x5A header, a sample sequence number, the four 16-bit tick counts, a status byte, two reserved bytes, and a checksum. The frame is loaded when chip enable rises and shifted on SCK falling edges, since the master samples on rising edges.\nOur proposal planned to use the Lattice SPI hard IP block for this telemetry. We implemented that design first (see motorcontroller.sv and spi_controller_fsm.sv), generating the SPI/I2C IP in Radiant and writing the system-bus wrapper and FSM around it — and discovered that the SB_SPI hard block is only instantiable in iCEcube2, not Radiant, and its fixed pads conflict with the E155 dev board wiring and our active-high chip enable. The final robot therefore uses a soft shift register on the existing full-duplex link, which delivers the same real-time encoder data to the web page with no extra wiring."
+  },
+  {
+    "objectID": "writeup.html#esp32-cam-web-server",
+    "href": "writeup.html#esp32-cam-web-server",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "ESP32-CAM Web Server",
+    "text": "ESP32-CAM Web Server\nThe ESP32-CAM (esp32cam/robot_web/) hosts its own Wi-Fi access point (“E155-Robot”) and serves the control page at 192.168.4.1, with the MJPEG camera stream on port 81. The page provides:\n\na digital joystick with keyboard control (WASD / arrow keys) and a strafe-mode toggle,\nManual Drive / Object Tracking mode buttons, highlighting the mode the STM32 reports it is actually in,\na speed limit slider, and\na live status table: STM32 mode, HuskyLens connection, target position, commanded vx/vy/wz, motor enable, and per-wheel rev/s.\n\nCommands are sent every 100 ms and the joystick zeroes itself if the page goes silent, so closing the browser tab stops the robot."
+  },
+  {
+    "objectID": "writeup.html#results",
+    "href": "writeup.html#results",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Results",
+    "text": "Results\n\nMode transitions — Manual and Object Tracking switch live from the web page. Works reliably.\nAutonomous tracking — the robot keeps a learned target centred while moving, sustaining tracking well beyond the proposed 5 seconds, however this is a little unreliable and slightly fuzzy depending on how many people there are in the room.\nWeb server — live OV2640 stream, responsive controls, and telemetry, all from the ESP32-CAM’s own access point.\nHuskyLens I2C — polled at 20 Hz.\nEncoder decoding — all four wheels decoded in parallel in hardware, with live rev/s per wheel on the web page.\nWheel synchronisation — hardware mecanum mixing drives all four wheels in parallel.\nEncoder telemetry to the web page — delivered in real time over the SPI link, via soft block.\nUntethered operation — the robot runs from its battery unethered.\n\nThe codebase is about 5,100 lines in total: roughly 2,500 lines of C for the MCU, 1,600 lines of SystemVerilog for the FPGA, 770 lines for the ESP32-CAM, plus a SystemVerilog testbench that replays real MCU-generated packets against the FPGA design.\n\nQuantitative results\n\n\n\n\n\n\n\n\nMeasurement\nProposal target\nAchieved\n\n\n\n\nHuskyLens readout rate\n&gt;= 10 Hz\n20 Hz (every control cycle)\n\n\nControl loop rate\n—\n20 Hz\n\n\nWeb command rate / status rate\nresponsive\n10 Hz commands, 5 Hz status + per-response update\n\n\nTracking hold\n&gt;= 5 s centred while moving\nInconsistent tracking\n\n\nEncoder resolution\nindividual RPMs\n240 ticks/rev, 0.042 rev/s resolution, 100 ms window\n\n\nEncoder max tick rate vs sampling\nno missed counts\n2,400 ticks/s max vs 24 MHz sampling (~10,000x margin)\n\n\nMotor PWM\n—\n24 kHz, 1000-step duty\n\n\nWatchdog stop time\n—\nMotors stop 200 ms after last good packet\n\n\nSPI command link\n—\n14 bytes at 625 kHz, 20 Hz, checksummed\n\n\nCodebase\n—\n~5,100 lines (2,500 C, 1,600 SystemVerilog, 770 ESP32, 220 testbench)"
+  },
+  {
+    "objectID": "writeup.html#bill-of-materials",
+    "href": "writeup.html#bill-of-materials",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Bill of Materials",
+    "text": "Bill of Materials\n\n\n\nFigure IDK: Bill of Materials"
+  },
+  {
+    "objectID": "writeup.html#photos",
+    "href": "writeup.html#photos",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Photos",
+    "text": "Photos\n\nPhotos of the finished design to be added."
+  },
+  {
+    "objectID": "writeup.html#video",
+    "href": "writeup.html#video",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Video",
+    "text": "Video\n\nDemonstration video to be added."
+  },
+  {
+    "objectID": "writeup.html#references",
+    "href": "writeup.html#references",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "References",
+    "text": "References\n\n25GA-370 Motor and Encoder Datasheet\nESP32-CAM Datasheet\nESP32-CAM Datasheet 2\nL298N Motor Driver Datasheet\nLM2596 Buck Converter Datasheet\nE155 course resources: https://hmc-e155.github.io/resources/\niCE40 UltraPlus family data sheet, Lattice Semiconductor\nSTM32L432KC datasheet and reference manual, STMicroelectronics"
+  },
+  {
+    "objectID": "writeup.html#acknowledgements",
+    "href": "writeup.html#acknowledgements",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Acknowledgements",
+    "text": "Acknowledgements\nThank you to Prof. Josh Brake and the E155 teaching team for the course, the development board, and the lab support, and to the stockroom for parts."
+  },
+  {
+    "objectID": "writeup.html#team-bios",
+    "href": "writeup.html#team-bios",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Team Bios",
+    "text": "Team Bios\nIvan Jimenez Pineda — Harvey Mudd College, Engineering. \nKen Tu — Harvey Mudd College, B.S. Engineering (Chinese minor), graduating May 2027. Ken led the FPGA design: the mecanum drive pipeline, quadrature encoder decoding and wheel-speed telemetry, the SPI link, and the system integration and power debugging that got the robot running untethered. He is interested in robotics engineering — AI meeting the physical world."
+  },
+  {
+    "objectID": "writeup.html#links",
+    "href": "writeup.html#links",
+    "title": "IoT AI Computer Vision Robot",
+    "section": "Links",
+    "text": "Links\n\nGitHub repository\nIvan’s LinkedIn\nKen’s LinkedIn"
   }
 ]
