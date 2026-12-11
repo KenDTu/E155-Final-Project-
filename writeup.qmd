@@ -323,8 +323,7 @@ against the FPGA design.
 
 ## Acknowledgements
 
-Thank you to Prof. Josh Brake and the E155 teaching team for the course,
-the development board, and the lab support, and to the stockroom for parts.
+Thank you to Prof. Spencer and Prof. Brake for the course as well as Jacob from the engineering stockroom. We really appreciate how much time Prof. Spencer was able to give us and how he help us trouble shoot whenever we encounter issues especially with the direct feedback. I really appreciate the support from Prof. Brake too especially as midway through the course his wife gave birth. We'd also like to thank all the microPs TAs who's support was truly instrumental to the success of the course. Especially, Sadhvi, Drake, Quinn!
 <!-- TODO: add anyone else who helped. -->
 
 ## Team Bios

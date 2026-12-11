@@ -9,8 +9,6 @@ website:
         text: Home
       - href: writeup.qmd
         text: Final Report
-      - href: blog.qmd
-        text: Blog
 
 format:
   html:
