@@ -122,20 +122,22 @@ static int putInt(char *out, int n, int size, int32_t v) {
 }
 
 int espFormatStatus(const EspStatus_t *st, char *out, int outSize) {
-    const int32_t f[14] = { st->found ? 1 : 0, st->x, st->y, st->w, st->h,
+    const int32_t f[10] = { st->found ? 1 : 0, st->x, st->y, st->w, st->h,
                             st->vx, st->vy, st->wz,
-                            st->enabled ? 1 : 0, st->huskyOk ? 1 : 0,
-                            st->revsX100[0], st->revsX100[1],
-                            st->revsX100[2], st->revsX100[3] };
+                            st->enabled ? 1 : 0, st->huskyOk ? 1 : 0 };
     int n = 0;
     n = putChar(out, n, outSize, '$');
     n = putChar(out, n, outSize, 'S');
     n = putChar(out, n, outSize, ',');
     n = putChar(out, n, outSize, (st->mode == MODE_TRACKING) ? 'T' : 'M');
-    for (int i = 0; i < 14; i++) {
+    for (int i = 0; i < 10; i++) {
         n = putChar(out, n, outSize, ',');
         n = putInt(out, n, outSize, f[i]);
     }
+    n = putChar(out, n, outSize, ',');
+    n = putInt(out, n, outSize, (int32_t)(st->uptimeS > 999999u ? 999999u : st->uptimeS));
+    n = putChar(out, n, outSize, ',');
+    n = putChar(out, n, outSize, st->resetCause ? st->resetCause : '?');
     n = putChar(out, n, outSize, '*');
     if (n + 4 >= outSize) return 0;          // did not fit
 
@@ -147,4 +149,35 @@ int espFormatStatus(const EspStatus_t *st, char *out, int outSize) {
     n = putChar(out, n, outSize, '\n');
     out[n] = '\0';
     return n;
+}
+
+// Ends a line: "*HH\r\n" with the XOR of everything between '$' and '*'
+static int finishLine(char *out, int n, int outSize) {
+    n = putChar(out, n, outSize, '*');
+    if (n + 4 >= outSize) return 0;          // did not fit
+    static const char hex[] = "0123456789ABCDEF";
+    uint8_t cs = espChecksum(out + 1, n - 2);
+    n = putChar(out, n, outSize, hex[cs >> 4]);
+    n = putChar(out, n, outSize, hex[cs & 0xF]);
+    n = putChar(out, n, outSize, '\r');
+    n = putChar(out, n, outSize, '\n');
+    out[n] = '\0';
+    return n;
+}
+
+int espFormatWheels(const EspWheels_t *wh, char *out, int outSize) {
+    int n = 0;
+    n = putChar(out, n, outSize, '$');
+    n = putChar(out, n, outSize, 'W');
+    n = putChar(out, n, outSize, ',');
+    n = putInt(out, n, outSize, wh->ok);
+    for (int i = 0; i < 4; i++) { n = putChar(out, n, outSize, ','); n = putInt(out, n, outSize, wh->rpsX100[i]); }
+    for (int i = 0; i < 4; i++) {
+        int32_t t = wh->total[i];
+        if (t >  999999999) t =  999999999;      // keep it to 10 characters
+        if (t < -999999999) t = -999999999;
+        n = putChar(out, n, outSize, ',');
+        n = putInt(out, n, outSize, t);
+    }
+    return finishLine(out, n, outSize);
 }

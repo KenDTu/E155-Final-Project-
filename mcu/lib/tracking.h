@@ -1,24 +1,31 @@
 // tracking.h
 // Ivan Jimenez Pineda and Ken Tu, E155 Final Project
-// Turns the HuskyLens bounding box into a body velocity command for the
-// mecanum robot.
+// Turns the HuskyLens bounding box into a crab-walk command for the mecanum
+// robot. The robot never rotates in tracking mode (wz = 0):
 //
-//   Left/right: errX = xCenter - 160. Turn (or strafe) toward the object
-//               until it is in the middle of the image. PD control: the
-//               P term pushes toward the center, the D term brakes when the
-//               box is already moving toward the center (less overshoot).
-//   Distance:   the box width grows as the object gets closer. Drive forward
-//               when the box is smaller than TARGET_WIDTH, back up when larger.
-//               Forward speed is reduced while the object is far off center,
-//               so the robot turns first and then drives.
-//   Smoothing:  the box position/width are low-pass filtered (HuskyLens
-//               boxes jitter by a few pixels every frame).
-//   Lost:       if the box disappears for a frame or two (HuskyLens flicker),
-//               keep turning the way we were for LOST_HOLD_LOOPS loops, then stop.
+//   Lock on:   when the object is first seen after entering Object Tracking,
+//              the box size is averaged over REF_FRAMES frames and stored as
+//              the reference size (the distance to keep). The reference
+//              position is the middle of the image (x = 160).
+//   Left/right: strafe (vy) so the box moves back to the middle of the image.
+//   Distance:  box smaller than the reference -> object is farther -> drive
+//              forward. Box bigger -> object is closer -> back up.
 //
-// All commands are -100..100 (percent of full speed). The FPGA mixes them
-// into the four wheel speeds. Note: the FPGA turns any nonzero speed into at
-// least MIN_DUTY (30 %) PWM, so even "1" moves the wheels.
+//   Anti-jitter:
+//     - the box is low-pass filtered (HuskyLens boxes jitter every frame)
+//     - hysteresis: start moving only when the error is above *_START, stop
+//       when it is back below *_STOP (no buzzing at the edge of a deadband;
+//       the FPGA turns any nonzero speed into at least 30 % PWM)
+//     - the D term brakes when the box is already coming back (less overshoot)
+//     - slew limit: commands change by at most SLEW_PER_LOOP each 50 ms
+//   Lost:      if the box disappears for a moment, keep strafing for
+//              LOST_HOLD_LOOPS loops, then stop. The reference size is kept,
+//              so the robot keeps the same distance when the object comes back.
+//
+// To set a new following distance: put the object where you want it, then
+// press Manual Drive and Object Tracking again on the web page (re-locks).
+//
+// All commands are -100..100 (percent of full speed).
 
 #ifndef TRACKING_H
 #define TRACKING_H
@@ -30,27 +37,30 @@
 // Tuning (change these on the robot; no FPGA rebuild needed)
 ///////////////////////////////////////////////////////////////////////////////
 
-#define TRACK_USE_STRAFE  0     // 0 = center the object by rotating, 1 = by strafing (crab)
+#define REF_FRAMES        8     // frames averaged for the reference size (~0.4 s)
+#define FIXED_REF_SIZE    0     // >0: always keep this box size (pixels) instead of locking on
 
-#define TARGET_WIDTH      80    // box width (pixels) at the distance we want to keep
+// Left/right (strafe), errors in pixels of the 320-wide image
+#define KP_X_X100         120   // 1.20 % speed per pixel off center
+#define KD_X_X100         120   // braking: 1.20 % per pixel/loop the box moves back
+#define X_START           14    // start strafing when |errX| > this
+#define X_STOP            6     // stop strafing when |errX| < this
+#define MAX_STRAFE        55
 
-#define KP_X_X100         70    // turn gain:  0.70 % per pixel of errX
-#define KD_X_X100         100   // turn damping: 1.00 % per pixel/loop the box moves
-#define KP_DIST_X100      80    // forward gain: 0.80 % per pixel of width error
-
-#define DEADBAND_X        6     // |errX| <= this many pixels counts as centered
-#define DEADBAND_WIDTH    5     // |width error| <= this counts as the right distance
-
-#define MAX_TURN          50    // limits, -100..100
+// Distance, errors in percent of the reference size
+#define KP_SIZE_X100      200   // 2 % speed per 1 % size error
+#define SIZE_START        10    // start driving when the size is off by more than 10 %
+#define SIZE_STOP         4     // stop when it is back within 4 %
 #define MAX_FWD           45
 
-#define TURN_FIRST_PX     80    // forward speed drops to 0 as |errX| reaches this
-#define SMOOTH_X100       80    // filter: weight of the newest box (100 = no filter)
-#define LOST_HOLD_LOOPS   4     // keep turning this many loops (~0.2 s) after losing the box
+#define SMOOTH_X100       60    // filter on x: weight of the newest box (100 = no filter)
+#define SMOOTH_SIZE_X100  30    // filter on size (slower: size noise is a bigger % error)
+#define SLEW_PER_LOOP     12    // max command change per loop
+#define LOST_HOLD_LOOPS   4     // keep strafing this many loops (~0.2 s) after losing the box
 
-// If the robot turns AWAY from the object, set this to -1.
-#define TURN_SIGN         1
-// If the robot drives away when the object is far, set this to -1.
+// If the robot strafes AWAY from the object, set this to -1.
+#define STRAFE_SIGN       1
+// If the robot backs away when the object gets farther, set this to -1.
 #define FWD_SIGN          1
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -58,14 +68,17 @@
 typedef struct {
     int8_t vx;   // forward  (+ = forward)
     int8_t vy;   // strafe   (+ = right)
-    int8_t wz;   // rotation (+ = clockwise / turn right)
+    int8_t wz;   // rotation (+ = clockwise) - always 0 in tracking
 } DriveCmd_t;
 
-/* Computes the drive command. Call once per loop (every LOOP_PERIOD_MS).
- * found = 0 -> keeps turning for LOST_HOLD_LOOPS loops, then all zero. */
+/* Computes the drive command. Call once per loop (every LOOP_PERIOD_MS). */
 void trackingUpdate(int found, const HuskyBlock_t *box, DriveCmd_t *out);
 
-/* Forgets the filter/derivative history (call when entering tracking mode). */
+/* Forgets the filter and the reference size (call when entering tracking mode;
+ * the next box seen becomes the new reference). */
 void trackingReset(void);
+
+/* Reference box size in pixels (0 = not locked on yet). For debug prints. */
+int trackingRefSize(void);
 
 #endif

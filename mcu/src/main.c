@@ -14,7 +14,8 @@
 //   HuskyLens +  -> 5V
 // On the HuskyLens: General Settings -> Protocol Type -> I2C, then save.
 //
-// SPI to FPGA (dev board SW7 switches 5, 6, 8 ON; 1 and 2 OFF):
+// SPI to FPGA (dev board SW7 switches 5, 6, 7, 8 ON; 1-4 OFF):
+//   switch 7 = PB4 MISO <- P12 (wheel speeds back from the FPGA)
 //   PB3 SCK -> P21, PB5 MOSI -> P10, PA11 CE -> P20
 //
 // UART to ESP32-CAM (esp_link.h): PB6 TX -> GPIO13, PB7 RX <- GPIO14, GND.
@@ -22,7 +23,9 @@
 // Modes (chosen with the buttons on the web page):
 //   Manual Drive    : the web joystick drives the robot. If the joystick
 //                     messages stop for 300 ms the robot stops.
-//   Object Tracking : the robot follows the learned object (tracking.c).
+//   Object Tracking : the robot follows the learned object by crab walking
+//                     only (strafe to center it, forward/back to keep the
+//                     box the size it was when tracking locked on; tracking.c).
 // The robot starts in Object Tracking (START_MODE), so it works with no
 // ESP32 connected. If the ESP32 stops talking for 300 ms, the joystick is
 // zeroed and the robot goes back to START_MODE.
@@ -41,6 +44,7 @@
 #include "fpga_link.h"
 #include "tracking.h"
 #include "esp_link.h"
+#include "encoders.h"
 
 // SEGGER Embedded Studio sends printf to the debugger. On battery there is
 // no debugger, and a debug printf can stop the program right there (then the
@@ -55,7 +59,7 @@
 #define DELAY_TIM       TIM15
 #define ENABLE_BUTTON   PA4     // SW2 on the dev board, to GND when pressed
 #define WEB_TIMEOUT_MS  300     // no command from the ESP32 for this long -> stop
-#define STATUS_EVERY_MS 200     // status line to the ESP32 (5 Hz)
+#define STATUS_EVERY_MS 100     // $S and $W lines to the ESP32, alternating (5 Hz each)
 #define START_MODE      MODE_TRACKING   // or MODE_MANUAL
 
 // 1 = all four motors are wired so that the FPGA's "forward" spins them
@@ -221,6 +225,7 @@ static void serviceWebLink(void) {
                (unsigned long) espGoodLines, (unsigned long) espBadLines);
     }
     if (!webAlive) {
+        if (mode != START_MODE && START_MODE == MODE_TRACKING) trackingReset();
         mode = START_MODE;                    // works without the web page
         web.vx = web.vy = web.wz = 0;
     }
@@ -290,6 +295,34 @@ static void serviceHusky(void) {
     }
 }
 
+// Why the STM32 last restarted (shown on the web page). On battery,
+// repeated 'B' with a small uptime means the supply is dipping (brown-out).
+static char resetCause = '?';
+
+static char readResetCause(void) {
+    uint32_t csr = RCC->CSR;
+    char c = '?';
+    if      (csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) c = 'W';
+    else if (csr & RCC_CSR_BORRSTF)                       c = 'B';
+    else if (csr & RCC_CSR_SFTRSTF)                       c = 'S';
+    else if (csr & RCC_CSR_LPWRRSTF)                      c = 'L';
+    else if (csr & RCC_CSR_PINRSTF)                       c = 'P';
+    RCC->CSR |= RCC_CSR_RMVF;                             // clear for next time
+    return c;
+}
+
+// Wheel speed line for the web page.
+static void sendWheelsToWeb(void) {
+    const WheelSpeeds_t *ws = encodersGet();
+    EspWheels_t wh;
+    wh.ok = ws->ok;
+    for (int i = 0; i < 4; i++) {
+        wh.rpsX100[i] = ws->rpsX100[i];
+        wh.total[i]   = ws->total[i];
+    }
+    espLinkSendWheels(&wh);
+}
+
 // Status line for the web page.
 static void sendStatusToWeb(int found, const HuskyBlock_t *box, const DriveCmd_t *cmd) {
     EspStatus_t st;
@@ -304,13 +337,14 @@ static void sendStatusToWeb(int found, const HuskyBlock_t *box, const DriveCmd_t
     st.wz      = cmd->wz;
     st.enabled = (uint8_t) motorsEnabled;
     st.huskyOk = (uint8_t) huskyReady;
-    const FpgaTelemetry_t *tel = fpgaTelemetry();
-    for (int w = 0; w < 4; w++)
-        st.revsX100[w] = tel->valid ? tel->revsX100[w] : 0;
+    st.uptimeS = msTicks / 1000;
+    st.resetCause = resetCause;
     espLinkSendStatus(&st);
 }
 
 int main(void) {
+    resetCause = readResetCause();
+
     // System setup: 80 MHz clock, timer for delays
     configureFlash();                          // 4 wait states needed at 80 MHz
     configureClock();                          // PLL -> 80 MHz
@@ -325,8 +359,15 @@ int main(void) {
     motorsEnabled = 1;                         // SW2 = local STOP toggle
     mode          = START_MODE;
 
-    // UART link to the ESP32-CAM web page
+    // UART link to the ESP32-CAM web page. Say hello right away so the web
+    // page knows the STM32 is alive even if the I2C/HuskyLens setup below
+    // takes a while (or hangs).
     initEspLink();
+    {
+        HuskyBlock_t none = {0};
+        DriveCmd_t   stop = {0};
+        sendStatusToWeb(0, &none, &stop);
+    }
 
     // Enable button: input with internal pull-up (dev board has no resistor)
     gpioEnable(GPIO_PORT_A);
@@ -337,7 +378,16 @@ int main(void) {
     initI2C(I2C_TIMING_100KHZ);
     delay_millis(DELAY_TIM, 1000);             // give the HuskyLens time to boot
 
-    i2cDiagnostics();
+    // The bus scan only prints to the debugger; skip it on battery so the
+    // robot starts faster.
+    if (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk) {
+        i2cDiagnostics();
+    }
+    {
+        HuskyBlock_t none = {0};
+        DriveCmd_t   stop = {0};
+        sendStatusToWeb(0, &none, &stop);
+    }
 
     // Try the HuskyLens once now. If it is not there, keep going: Manual
     // Drive works without it, and serviceHusky() retries every 2 s.
@@ -366,15 +416,30 @@ int main(void) {
         // Always send, even when stopped: the FPGA stops the motors on its own
         // if packets stop arriving for 200 ms (e.g. MCU halted in the debugger).
         sendToFPGA(found, &box, &cmd);
+        encodersUpdate(&cmd, msTicks);         // wheel speeds came back on MISO
 
+        // To the web page: $S (status) and $W (wheel speeds) take turns every
+        // 100 ms, so neither blocking send holds up the 50 ms loop for long.
         if (msTicks - lastStatusMs >= STATUS_EVERY_MS) {
+            static int wheelsTurn = 0;
             lastStatusMs = msTicks;
-            sendStatusToWeb(found, &box, &cmd);
-            printf("[%s] %s x=%3d w=%3d | vx=%4d vy=%4d wz=%4d | motors %s | web %s\n",
-                   (mode == MODE_TRACKING) ? "TRACK " : "MANUAL",
-                   found ? "box" : "---", found ? box.xCenter : 0, found ? box.width : 0,
-                   cmd.vx, cmd.vy, cmd.wz, motorsEnabled ? "ON" : "STOPPED (SW2)",
-                   webAlive ? "ok" : "no link");
+            wheelsTurn = !wheelsTurn;
+            if (wheelsTurn) {
+                sendWheelsToWeb();
+            } else {
+                sendStatusToWeb(found, &box, &cmd);
+                const WheelSpeeds_t *ws = encodersGet();
+                printf("[%s] %s x=%3d size=%3d ref=%3d | vx=%4d vy=%4d wz=%4d | motors %s | web %s"
+                       " | rev/s FL %ld FR %ld RL %ld RR %ld (x100)%s\n",
+                       (mode == MODE_TRACKING) ? "TRACK " : "MANUAL",
+                       found ? "box" : "---", found ? box.xCenter : 0,
+                       found ? (box.width + box.height) / 2 : 0, trackingRefSize(),
+                       cmd.vx, cmd.vy, cmd.wz, motorsEnabled ? "ON" : "STOPPED (SW2)",
+                       webAlive ? "ok" : "no link",
+                       (long) ws->rpsX100[0], (long) ws->rpsX100[1],
+                       (long) ws->rpsX100[2], (long) ws->rpsX100[3],
+                       ws->ok == 1 ? "" : " NO ENCODER DATA (SW7 switch 7 ON? FPGA bitstream with speed telemetry?)");
+            }
         }
 
         delay_millis(DELAY_TIM, LOOP_PERIOD_MS);

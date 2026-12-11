@@ -13,7 +13,8 @@
 // "+" for a wheel means "the direction that drives the robot forward".
 // The wheel order matches Ken's rotation_driver_* direction table:
 //   forward -> all four forward, left -> alpha/delta back, beta/gamma forward.
-// Each sum is clamped to -100..100.
+// Each sum is clamped to -100..100. 
+// 
 
 `timescale 1ns/1ps
 module mecanum_mixer

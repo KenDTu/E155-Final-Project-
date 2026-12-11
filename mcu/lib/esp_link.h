@@ -34,6 +34,9 @@ int espLinkPoll(EspCommand_t *cmd);
 /* Sends one status line (blocking, about 4 ms at 115200 baud). */
 void espLinkSendStatus(const EspStatus_t *st);
 
+/* Sends one "$W,..." wheel speed line (blocking, ~8 ms at 115200 baud). */
+void espLinkSendWheels(const EspWheels_t *wh);
+
 /* Counters for debugging */
 extern volatile uint32_t espGoodLines;   // valid commands
 extern volatile uint32_t espBadLines;    // lines with a wrong checksum/format

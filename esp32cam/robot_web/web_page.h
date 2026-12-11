@@ -4,7 +4,11 @@
 //
 // What the page does:
 //   * "Manual Drive" / "Object Tracking" buttons choose the mode.
-//   * A touch/mouse joystick (or W A S D / arrow keys) drives in Manual Drive.
+//   * Manual Drive has two controls (switch at the top of the drive card):
+//       Joystick: up/down = forward/back, left/right = turn (or strafe).
+//       D-pad:    4 hold-to-move buttons that crab walk: up/down = forward/back,
+//                 left/right = slide sideways without turning (mecanum).
+//     W A S D / arrow keys work too and follow the selected control.
 //   * Every 100 ms it calls /cmd?m=<M|T>&x=<vx>&y=<vy>&r=<wz> . That request is
 //     also the heartbeat: if it stops (page closed, phone locked, Wi-Fi lost),
 //     the ESP32 zeroes the joystick after 500 ms.
@@ -52,11 +56,36 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
           background:var(--acc); box-shadow:0 3px 10px rgba(0,0,0,.25); }
   #joy.off { opacity:.35; } #joy.off #knob { background:var(--mute); }
   #joyHint { font-size:.85rem; color:var(--mute); text-align:center; min-height:1.2em; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; width:100%; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .seg button { font:inherit; font-size:.92rem; padding:8px; border:0; background:var(--card); color:var(--ink); cursor:pointer; }
+  .seg button.on { background:#e8effa; color:var(--acc); font-weight:600; }
+  #pad { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:8px;
+         width:min(56vw,30vh,240px); height:min(56vw,30vh,240px); touch-action:none; }
+  #pad button { font-size:1.6rem; border:2px solid var(--line); border-radius:14px; background:#eef2f9; color:var(--acc);
+                cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+  #pad button.held { background:var(--acc); color:#fff; border-color:var(--acc); }
+  #pad .mid { display:flex; align-items:center; justify-content:center; font-size:.8rem; color:var(--mute); text-align:center; }
+  #pad.off { opacity:.35; pointer-events:none; }
+  .hide { display:none !important; }
+  #camMsg { cursor:pointer; }
   .row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; font-size:.95rem; }
   .row input[type=range] { flex:1; }
   table { width:100%; border-collapse:collapse; font-size:.92rem; }
   td { padding:4px 0; border-bottom:1px solid #eef0f4; } td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
   .good { color:var(--acc2); font-weight:600; } .badtxt { color:var(--bad); font-weight:600; } .warn { color:var(--warn); font-weight:600; }
+  .hint { margin:8px 0 0; font-size:13px; line-height:1.4; color:var(--warn); }
+  .cardhead { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; font-weight:600; }
+  .cardhead span { font-weight:400; font-size:.8rem; color:var(--mute); }
+  .wheels { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .wheel { border:1px solid #eef0f4; border-radius:10px; padding:8px 10px; }
+  .wtop { display:flex; justify-content:space-between; align-items:baseline; }
+  .wname { font-size:.8rem; color:var(--mute); }
+  .wval { font-size:1.35rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  .wbar { position:relative; height:6px; background:#eef0f4; border-radius:3px; margin:6px 0 4px; overflow:hidden; }
+  .wbar::before { content:""; position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--line); }
+  .wbar i { position:absolute; top:0; bottom:0; background:var(--acc); }
+  .wbar i.rev { background:var(--warn); }
+  .wsub { font-size:.75rem; color:var(--mute); font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -77,9 +106,20 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
   </div>
 
   <div class="card drive">
+    <div class="seg">
+      <button id="ctlJoy" type="button">Joystick</button>
+      <button id="ctlPad" type="button">D-pad (crab walk)</button>
+    </div>
     <div id="joy"><div id="knob"></div></div>
+    <div id="pad" class="hide">
+      <span></span><button type="button" data-x="0" data-y="1" aria-label="forward">&#9650;</button><span></span>
+      <button type="button" data-x="-1" data-y="0" aria-label="slide left">&#9664;</button>
+      <span class="mid">crab<br>walk</span>
+      <button type="button" data-x="1" data-y="0" aria-label="slide right">&#9654;</button>
+      <span></span><button type="button" data-x="0" data-y="-1" aria-label="back">&#9660;</button><span></span>
+    </div>
     <div id="joyHint"></div>
-    <div class="row">
+    <div class="row" id="strafeRow">
       <label for="strafe">Left/right strafes (mecanum) instead of turning</label>
       <input id="strafe" type="checkbox">
     </div>
@@ -91,14 +131,27 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
   </div>
 
   <div class="card">
+    <div class="cardhead">Wheel speed <span id="wUnits">rev/s · sign = commanded direction</span></div>
+    <div class="wheels" id="wheels">
+      <div class="wheel" id="w0"><div class="wtop"><span class="wname">front-left</span><span class="wval">–</span></div><div class="wbar"><i></i></div><div class="wsub">–</div></div>
+      <div class="wheel" id="w1"><div class="wtop"><span class="wname">front-right</span><span class="wval">–</span></div><div class="wbar"><i></i></div><div class="wsub">–</div></div>
+      <div class="wheel" id="w2"><div class="wtop"><span class="wname">rear-left</span><span class="wval">–</span></div><div class="wbar"><i></i></div><div class="wsub">–</div></div>
+      <div class="wheel" id="w3"><div class="wtop"><span class="wname">rear-right</span><span class="wval">–</span></div><div class="wbar"><i></i></div><div class="wsub">–</div></div>
+    </div>
+    <p id="wheelHint" class="hint" hidden></p>
+  </div>
+
+  <div class="card">
     <table>
       <tr><td>STM32 mode</td><td id="sMode">–</td></tr>
       <tr><td>HuskyLens</td><td id="sHusky">–</td></tr>
       <tr><td>Object</td><td id="sObj">–</td></tr>
       <tr><td>Command vx / vy / wz</td><td id="sCmd">–</td></tr>
-      <tr><td>Wheel rev/s α β γ δ</td><td id="sWheels">–</td></tr>
       <tr><td>Motors</td><td id="sMotors">–</td></tr>
+      <tr><td>UART from STM32</td><td id="sLink">–</td></tr>
+      <tr><td>STM32 running for</td><td id="sUp">–</td></tr>
     </table>
+    <p id="linkHint" class="hint" hidden></p>
   </div>
 </main>
 
@@ -109,13 +162,18 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
   let stmMode = null;        // what the STM32 reports
   let jx = 0, jy = 0;        // joystick -1..1 (x right, y up)
   let keyX = 0, keyY = 0;    // keyboard -1..1
+  let padX = 0, padY = 0;    // D-pad -1, 0, 1
+  let ctl = 'joy';           // 'joy' or 'pad'
+  try { if (localStorage.getItem('ctl') === 'pad') ctl = 'pad'; } catch (e) {}
   let busy = false, fails = 0;
 
   // ---------- camera (port 81) ----------
   const cam = $('cam');
-  cam.onerror = () => { cam.classList.add('none'); $('camMsg').textContent = 'No camera stream (port 81). Driving still works.'; };
+  const camUrl = () => location.protocol + '//' + location.hostname + ':81/stream?t=' + Date.now();
+  cam.onerror = () => { cam.classList.add('none'); $('camMsg').textContent = 'No camera picture (port 81). Tap here to retry. Driving still works.'; };
   cam.onload  = () => { cam.classList.remove('none'); $('camMsg').textContent = ''; };
-  if (location.protocol.startsWith('http')) cam.src = location.protocol + '//' + location.hostname + ':81/stream';
+  $('camMsg').onclick = () => { $('camMsg').textContent = 'Connecting to camera…'; cam.src = camUrl(); };
+  if (location.protocol.startsWith('http')) cam.src = camUrl();
 
   // ---------- mode buttons ----------
   function setMode(m) { mode = m; drawModes(); send(); }
@@ -128,10 +186,17 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
       b.classList.toggle('pending', mode === m && stmMode !== m);    // asked, not confirmed yet
     }
     const manual = mode === 'M';
+    $('ctlJoy').classList.toggle('on', ctl === 'joy');
+    $('ctlPad').classList.toggle('on', ctl === 'pad');
+    $('joy').classList.toggle('hide', ctl !== 'joy');
+    $('pad').classList.toggle('hide', ctl !== 'pad');
+    $('strafeRow').classList.toggle('hide', ctl !== 'joy');
     $('joy').classList.toggle('off', !manual);
-    $('joyHint').textContent = manual ? 'Drag the dot (or use W A S D / arrow keys)'
-                                      : 'Object Tracking: the robot follows the learned object';
-    if (!manual) center();
+    $('pad').classList.toggle('off', !manual);
+    $('joyHint').textContent = !manual ? 'Object Tracking: the robot slides sideways and forward/back to keep the object centered'
+                             : ctl === 'joy' ? 'Drag the dot (or use W A S D / arrow keys)'
+                             : 'Hold a button to drive or slide sideways (or W A S D)';
+    if (!manual) { center(); releasePad(); }
   }
 
   // ---------- joystick ----------
@@ -171,6 +236,32 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
   addEventListener('blur', () => { keys.clear(); readKeys(); center(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); readKeys(); center(); } });
 
+  // ---------- control switch + D-pad ----------
+  function setCtl(c) {
+    ctl = c; center(); releasePad();
+    try { localStorage.setItem('ctl', c); } catch (e) {}
+    drawModes(); send();
+  }
+  $('ctlJoy').onclick = () => setCtl('joy');
+  $('ctlPad').onclick = () => setCtl('pad');
+  function releasePad() {
+    padX = 0; padY = 0;
+    for (const b of document.querySelectorAll('#pad button')) b.classList.remove('held');
+  }
+  for (const b of document.querySelectorAll('#pad button')) {
+    b.addEventListener('pointerdown', e => {
+      if (mode !== 'M') return;
+      e.preventDefault(); b.setPointerCapture(e.pointerId);
+      releasePad(); b.classList.add('held');
+      padX = +b.dataset.x; padY = +b.dataset.y; send();
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      b.addEventListener(ev, () => { if (b.classList.contains('held')) { releasePad(); send(); } });
+    b.addEventListener('contextmenu', e => e.preventDefault());   // long press on phones
+  }
+  addEventListener('blur', releasePad);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad(); });
+
   // ---------- speed ----------
   $('speed').oninput = () => { $('speedVal').textContent = $('speed').value + '%'; };
 
@@ -178,6 +269,10 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
   function command() {
     if (mode !== 'M') return [0, 0, 0];
     const k = $('speed').value / 100;
+    if (ctl === 'pad') {                             // crab walk: never turns
+      const x = (padX || padY) ? padX : keyX, y = (padX || padY) ? padY : keyY;
+      return [Math.round(y * 100 * k), Math.round(x * 100 * k), 0];
+    }
     const x = dragging ? jx : keyX, y = dragging ? jy : keyY;
     const fwd = Math.round(y * 100 * k), side = Math.round(x * 100 * k);
     return $('strafe').checked ? [fwd, side, 0] : [fwd, 0, side];   // [vx, vy, wz]
@@ -198,11 +293,65 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
   setInterval(send, 100);
 
   function setPill(t, cls) { const p = $('linkPill'); p.textContent = t; p.className = 'pill ' + (cls || ''); }
+  const RESETS = { B: 'power-on / brown-out', P: 'reset button', W: 'watchdog', S: 'software / debugger', L: 'low-power' };
+  // What the ESP32 has heard on the UART, and a plain-language hint when it looks wrong.
+  function showLink(l, ok) {
+    const hint = $('linkHint');
+    if (!l) { hint.hidden = true; return; }          // older ESP32 sketch
+    $('sLink').innerHTML = `${l.good} lines ok, ` +
+      (l.bad ? `<span class="badtxt">${l.bad} bad</span>` : '0 bad') + `, ${l.bytes} bytes`;
+    $('sUp').textContent = l.up >= 0
+      ? `${l.up} s (last reset: ${RESETS[l.rst] || 'unknown'})` + (l.restarts ? `, restarted ${l.restarts}×` : '')
+      : '–';
+    let msg = '';
+    if (!ok && l.bytes === 0) {
+      msg = 'The ESP32 has received nothing at all from the STM32. The STM32 is not running ' +
+            '(no power, or held in reset), or the wire STM32 PB6 → ESP32 GPIO13 or the shared GND is missing.';
+    } else if (!ok && l.good === 0) {
+      msg = 'Bytes arrive but none are valid lines: usually a missing common GND between the ESP32 and the dev board, ' +
+            'or a loose PB6 → GPIO13 wire.';
+    } else if (!ok) {
+      msg = `The STM32 was talking and went silent ${l.age >= 0 ? (l.age / 1000).toFixed(1) + ' s ago' : ''}: ` +
+            'it froze or lost power. On battery this is almost always the supply sagging.';
+    } else if (l.restarts > 0) {
+      msg = `The STM32 has restarted ${l.restarts}× since the ESP32 started (last reason: ${RESETS[l.rst] || 'unknown'}). ` +
+            'A power-on / brown-out restart while driving means the 5 V supply is dipping when the motors pull current.';
+    }
+    hint.textContent = msg;
+    hint.hidden = !msg;
+  }
+  // Wheel speeds. Bars are scaled to the fastest speed seen so far (at least 2 rev/s).
+  let wScale = 2;
+  function showWheels(w) {
+    const hint = $('wheelHint');
+    let msg = '';
+    for (let i = 0; i < 4; i++) {
+      const el = $('w' + i), val = el.querySelector('.wval'), bar = el.querySelector('.wbar i'), sub = el.querySelector('.wsub');
+      if (!w || w.ok !== 1) {
+        val.textContent = '–'; bar.style.width = '0'; sub.textContent = '–';
+        continue;
+      }
+      const rps = w.rps[i] / 100;
+      wScale = Math.max(wScale, Math.abs(rps));
+      val.textContent = (rps > 0 ? '+' : '') + rps.toFixed(2);
+      const pct = Math.min(Math.abs(rps) / wScale, 1) * 50;
+      bar.style.width = pct + '%';
+      bar.style.left = rps >= 0 ? '50%' : (50 - pct) + '%';
+      bar.className = rps < 0 ? 'rev' : '';
+      sub.textContent = `${Math.round(rps * 60)} rpm · ticks ${w.cnt[i]}`;
+    }
+    if (!w) msg = 'No wheel speeds from the STM32.';
+    else if (w.ok === 0) msg = 'The STM32 gets no encoder data from the FPGA: turn ON dev board SW7 switch 7 (MISO, FPGA P12 → PB4) and load the robot_top bitstream with quadrature_encoder.sv and speed_monitor.sv.';
+    hint.textContent = msg;
+    hint.hidden = !msg;
+  }
   function show(s) {
+    showLink(s.link, !!s.stm);
+    showWheels(s.wheels);
     if (!s.stm) {                                    // ESP32 hears nothing from the STM32
       setPill('STM32 not answering', 'bad');
       stmMode = null; drawModes();
-      for (const id of ['sMode', 'sHusky', 'sObj', 'sCmd', 'sWheels', 'sMotors']) $(id).textContent = '–';
+      for (const id of ['sMode', 'sHusky', 'sObj', 'sCmd', 'sMotors']) $(id).textContent = '–';
       return;
     }
     const t = s.stm;
@@ -212,8 +361,6 @@ static const char WEB_PAGE[] = R"rawliteral(<!doctype html>
     $('sHusky').innerHTML = t.husky ? '<span class="good">connected</span>' : '<span class="badtxt">not answering</span>';
     $('sObj').innerHTML = t.found ? `seen at x=${t.x}, width ${t.w}` : '<span class="warn">not seen</span>';
     $('sCmd').textContent = `${t.vx} / ${t.vy} / ${t.wz}`;
-    $('sWheels').textContent =
-      [t.ra, t.rb, t.rg, t.rd].map(v => (v/100).toFixed(2)).join('  ');
     $('sMotors').innerHTML = t.en ? '<span class="good">allowed</span>' : '<span class="badtxt">STOPPED (SW2)</span>';
   }
 
