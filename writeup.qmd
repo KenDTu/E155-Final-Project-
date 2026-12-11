@@ -370,11 +370,13 @@ against the FPGA design.
 
 ## References
 
-- [25GA-370 Motor and Encoder Datasheet](datasheets/25GA370-Motor.pdf)
-- [ESP32-CAM Datasheet](datasheets/ESP32-CAM-1.pdf)
-- [ESP32-CAM Datasheet 2](datasheets/ESP32-CAM-datasheet-2.pdf)
-- [L298N Motor Driver Datasheet](datasheets/L298N-Motor-Driver.pdf)
-- [LM2596 Buck Converter Datasheet](datasheets/LM2596-Buck-Converter.pdf)
+## References
+
+- [25GA-370 Motor and Encoder Datasheet](datasheets/25GA370_Motor.pdf)
+- [ESP32-CAM Datasheet](datasheets/ESP32-CAM_1.pdf)
+- [ESP32-CAM Datasheet 2](datasheets/ESP32-CAM_datasheet_2.pdf)
+- [L298N Motor Driver Datasheet](datasheets/L298N_Motor_Driver.pdf)
+- [LM2596 Buck Converter Datasheet](datasheets/LM2596_Buck_Converter.pdf)
 - E155 course resources: <https://hmc-e155.github.io/resources/>
 - iCE40 UltraPlus family data sheet, Lattice Semiconductor
 - STM32L432KC datasheet and reference manual, STMicroelectronics
