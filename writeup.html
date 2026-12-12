@@ -259,11 +259,26 @@ window.Quarto = {
 <section id="abstract" class="level2">
 <h2 class="anchored" data-anchor-id="abstract">Abstract</h2>
 <p>We built an IoT AI vision robot which serves two functions. The first is to be manually controlled by a digital joystick on a web server. The second is an autonomous mode where the robot will track a user and follow their movement. A HuskyLens K210 camera detects and tracks a learned target, an ESP32-CAM hosts a private web server with live video and driving controls, an STM32L432KC microcontroller makes the control decisions at 20 Hz, and an iCE40 UP5K FPGA performs the mecanum wheel mixing, generates 24 kHz adjustable motor PWM, and measures all four wheel speeds from quadrature encoders in hardware. The robot can switch between live between manual joystick driving and autonomous object tracking — including mecanum crab-walk following — while streaming video and per-wheel rev/s telemetry to the web page, and runs untethered from its battery. Every communication link is checksummed and a 200 ms FPGA watchdog stops the motors if commands stop arriving, so the system comes to a halt.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Figure 1: IoT AI Vision Robot affectionately called Transcend">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Figure 1: IoT AI Vision Robot affectionately called Transcend
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="images/robot.png" class="img-fluid figure-img"></p>
 <figcaption>Figure 1: IoT AI Vision Robot affectionately called Transcend</figcaption>
 </figure>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section id="introduction" class="level2">
@@ -278,18 +293,48 @@ window.Quarto = {
 <section id="system-overview" class="level2">
 <h2 class="anchored" data-anchor-id="system-overview">System Overview</h2>
 <p>There are three main processors in our system, the ESP32-CAM, the STM32 MCU, and the UPduino v3.1 FPGA. The ESP32-CAM is the operates the Wi-Fi, web server, camera, the STM32 is controller orchestrating instructions as the brain by processing the vision data, control decisions, mode logic, and the FPGA is the muscle providing deterministic motor PWM and encoder counting in hardware.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Figure 2: System Block diagram">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Figure 2: System Block diagram
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="images/systemblockdiagram.png" class="img-fluid figure-img"></p>
 <figcaption>Figure 2: System Block diagram</figcaption>
 </figure>
 </div>
+</div>
+</div>
+</div>
 <p>The robot is built from three processors. The ESP32-CAM is the face: it hosts the Wi-Fi access point and web server, streaming live video and taking joystick commands from a browser. The STM32 is the brain: at 20 Hz it polls the HuskyLens AI camera over I2C for the target’s bounding box, runs the tracking controller or manual drive logic, and sends velocity commands to the FPGA. The iCE40 FPGA is the muscle: it mixes the velocity into four mecanum wheel commands, generates 24 kHz motor PWM through the L298N drivers, and measures all four wheel speeds from the motor encoders in hardware, reporting them back as telemetry that ends up on the web page.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Figure 3: Schematic">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Figure 3: Schematic
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="images/schematic.png" class="img-fluid figure-img"></p>
 <figcaption>Figure 3: Schematic</figcaption>
 </figure>
+</div>
+</div>
+</div>
 </div>
 <p>The schematic shows how the robot’s three processors, sensors are wired together and powered. The HuskyLens AI camera connects to the STM32 over I2C, and the ESP32-CAM exchanges UART messages with the STM32. The STM32 and FPGA communicate over SPI, and the FPGA returns wheel-speed telemetry, routed to the STM32’s MISO through switch 7 of the SW7 DIP bank. The FPGA’s eight motor_vector outputs drive the direction and PWM inputs of the two L298N H-bridges, which power the four 25GA-370 mecanum motors. Each motor’s encoder channel B feeds back into the FPGA (α P4, β P48, γ P47, δ P2) through level shifting from the encoders’ 5 V supply to the FPGA’s 3.3 V logic, closing the measurement loop that produces the live per-wheel rev/s shown on the web page.</p>
 </section>
@@ -586,11 +631,26 @@ $S,&lt;M|T&gt;,&lt;found&gt;,&lt;x&gt;,&lt;y&gt;,&lt;w&gt;,&lt;h&gt;,&lt;vx&gt;,
 </section>
 <section id="bill-of-materials" class="level2">
 <h2 class="anchored" data-anchor-id="bill-of-materials">Bill of Materials</h2>
+<div class="callout callout-style-default callout-note callout-titled" title="Figure 4: Bill of Materials">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Figure 4: Bill of Materials
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="images/bom.png" class="img-fluid figure-img"></p>
 <figcaption>Figure 4: Bill of Materials</figcaption>
 </figure>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section id="video" class="level2">
@@ -617,8 +677,7 @@ $S,&lt;M|T&gt;,&lt;found&gt;,&lt;x&gt;,&lt;y&gt;,&lt;w&gt;,&lt;h&gt;,&lt;vx&gt;,
 </section>
 <section id="team-bios" class="level2">
 <h2 class="anchored" data-anchor-id="team-bios">Team Bios</h2>
-<p><strong>Ivan Jimenez Pineda</strong> — Harvey Mudd College, Engineering. <!-- TODO: 2-3 sentences: background, role on the project (STM32 firmware,
-     HuskyLens I2C, tracking controller, web protocol), interests. --></p>
+<p><strong>Ivan Jimenez Pineda</strong> — Harvey Mudd College, Engineering.</p>
 <p><strong>Ken Tu</strong> — Harvey Mudd College, B.S. Engineering (Chinese minor), graduating May 2027. Ken led the FPGA design: the mecanum drive pipeline, quadrature encoder decoding and wheel-speed telemetry, the SPI link, and the system integration and power debugging that got the robot running untethered. He is interested in robotics engineering — AI meeting the physical world.</p>
 </section>
 <section id="links" class="level2">
