@@ -293,22 +293,13 @@ against the FPGA design.
 
 ## Bill of Materials
 
-![Figure IDK: Bill of Materials](images/bom.png)
-
-## Photos
-
-<!-- TODO: replace with photos of the finished robot, wiring, and web page.
-     Save images under images/ and reference them like:
-     ![The finished robot](images/robot.jpg) -->
-
-*Photos of the finished design to be added.*
+![Figure 4: Bill of Materials](images/bom.png)
 
 ## Video
 
-<!-- TODO: link the demonstration video from the course Google Drive folder,
-     titled JimenezPineda_Tu_<VideoName>. -->
-
-*Demonstration video to be added.*
+<iframe src="https://drive.google.com/file/d/1UBWQKPLB5krPdhbN927g9HdFUbm70AOz/preview"
+        width="100%" height="480" allow="autoplay" allowfullscreen>
+</iframe>
 
 ## References
 
@@ -328,8 +319,7 @@ Thank you to Prof. Spencer and Prof. Brake for the course as well as Jacob from 
 ## Team Bios
 
 **Ivan Jimenez Pineda** --- Harvey Mudd College, Engineering.
-<!-- TODO: 2-3 sentences: background, role on the project (STM32 firmware,
-     HuskyLens I2C, tracking controller, web protocol), interests. -->
+
 
 **Ken Tu** --- Harvey Mudd College, B.S. Engineering (Chinese minor),
 graduating May 2027. Ken led the FPGA design: the mecanum drive pipeline,
